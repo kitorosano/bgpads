@@ -16,12 +16,16 @@ import {
 import { translations } from '../i18n';
 import type { Language } from '../types';
 import { readConfig, setupPersistence, writeConfig } from './persistence';
+import { createRemoteCommandBridge } from './remoteCommandBridge';
 import { createRemoteConnectionPayload, getRemoteConnectionInfo } from './remoteConnection';
 import { createRemoteControlServer } from './remoteControlServer';
 import { resolveTonalPadPath, validateTonalPadBank } from './tonalPadBank';
 
 // Global reference to main window
 let mainWindow: BrowserWindow | null = null;
+const remoteCommandBridge = createRemoteCommandBridge({
+  getMainWindow: () => mainWindow
+});
 
 const setMenu = (language: Language) => {
   const t = translations[language] || translations[DEFAULT_LANGUAGE];
@@ -166,6 +170,21 @@ function createWindow(): void {
   mainWindow.on('maximize', saveWindowState);
   mainWindow.on('unmaximize', saveWindowState);
 
+  mainWindow.on('closed', () => {
+    remoteCommandBridge.rejectAll('RENDERER_UNAVAILABLE', 'Desktop window was closed');
+    mainWindow = null;
+  });
+
+  mainWindow.webContents.on('render-process-gone', () => {
+    remoteCommandBridge.rejectAll('RENDERER_UNAVAILABLE', 'Desktop renderer process exited');
+  });
+
+  mainWindow.webContents.on('did-start-navigation', (_event, _url, isInPlace) => {
+    if (!isInPlace) {
+      remoteCommandBridge.rejectAll('RENDERER_UNAVAILABLE', 'Desktop renderer reloaded');
+    }
+  });
+
   // IPC handler for window resizing
   ipcMain.handle('resize-window', (_event, { width, height }) => {
     if (!mainWindow) return;
@@ -271,7 +290,11 @@ app.whenReady().then(() => {
   const remoteControlServer = createRemoteControlServer({
     onCommand: (command) => {
       mainWindow?.webContents.send('remote-command', command);
-    }
+    },
+    onCommandRequest: (request) => remoteCommandBridge.dispatch(request)
+  });
+  ipcMain.on('remote-command-response', (event, response: unknown) => {
+    remoteCommandBridge.handleResponse(event.sender, response);
   });
   ipcMain.on('remote-state-update', (_event, state: RemoteState) => {
     remoteControlServer.updateState(state);
@@ -373,6 +396,7 @@ app.whenReady().then(() => {
   });
 
   app.on('before-quit', () => {
+    remoteCommandBridge.rejectAll('SERVER_CLOSING', 'Desktop application is shutting down');
     remoteControlServer.close();
   });
 });
