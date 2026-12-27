@@ -1,10 +1,11 @@
 import { AppConfigContextValue } from '@renderer/context/AppConfigContext';
 import { useCallback } from 'react';
-import { AudioTrack } from '../types';
+import { AudioTrack, RemoteCommandExecutionResult } from '../types';
+import type { AudioPlayResult } from './useAudioPlayer';
 
 interface Props {
   tracks: AudioTrack[];
-  play: (track: AudioTrack) => void | Promise<void>;
+  play: (track: AudioTrack) => Promise<AudioPlayResult>;
   stop: () => void;
   updateConfig: (updates: Partial<AppConfigContextValue>) => void | Promise<void>;
 }
@@ -22,12 +23,42 @@ export const usePlaybackActions = ({ tracks, play, stop, updateConfig }: Props) 
   );
 
   const playTrack = useCallback(
-    (trackId: string) => {
+    async (trackId: string): Promise<RemoteCommandExecutionResult> => {
       const track = tracks.find((track) => track.id === trackId);
-      if (!track) return;
+      if (!track) {
+        return {
+          success: false,
+          code: 'TRACK_NOT_FOUND',
+          message: 'Track not found'
+        };
+      }
 
-      applyTrackConfig(track);
-      play(track);
+      const result = await play(track);
+
+      if (!result.ok) {
+        return {
+          success: false,
+          code: 'PLAYBACK_FAILED',
+          message:
+            result.error instanceof Error && result.error.message.trim()
+              ? result.error.message
+              : 'Failed to play audio track'
+        };
+      }
+
+      if (result.status === 'superseded') {
+        return {
+          success: false,
+          code: 'PLAYBACK_SUPERSEDED',
+          message: 'Playback request was superseded by a newer operation'
+        };
+      }
+
+      if (result.status === 'played') {
+        applyTrackConfig(track);
+      }
+
+      return { success: true };
     },
     [tracks, applyTrackConfig, play]
   );

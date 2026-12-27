@@ -16,7 +16,7 @@ import { useAppConfig } from '../hooks/useAppConfig';
 import { useAudioPlayer } from '../hooks/useAudioPlayer';
 import { useMetronome } from '../hooks/useMetronome';
 import { useTracks } from '../hooks/useTracks';
-import { AudioTrack, ContextMenuState } from '../types';
+import { AudioTrack, ContextMenuState, RemoteCommandExecutionResult } from '../types';
 
 export const MainPage = () => {
   const {
@@ -108,10 +108,29 @@ export const MainPage = () => {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [isRecordingShortcut, setIsRecordingShortcut] = useState(false);
 
+  const handleRemoteToggleMetronome = useCallback((): RemoteCommandExecutionResult => {
+    metronome.toggle();
+    return { success: true };
+  }, [metronome]);
+
+  const handleRemoteStopPlayback = useCallback((): RemoteCommandExecutionResult => {
+    stopPlayback();
+    return { success: true };
+  }, [stopPlayback]);
+
   const handleRemoteUpdateTrack = useCallback(
-    (trackId: string, changes: Pick<AudioTrack, 'name' | 'color' | 'volume' | 'bpm'>) => {
+    (
+      trackId: string,
+      changes: Pick<AudioTrack, 'name' | 'color' | 'volume' | 'bpm'>
+    ): RemoteCommandExecutionResult => {
       const track = tracks.find((item) => item.id === trackId);
-      if (!track) return;
+      if (!track) {
+        return {
+          success: false,
+          code: 'TRACK_NOT_FOUND',
+          message: 'Track not found'
+        };
+      }
 
       const name = changes.name.trim();
 
@@ -121,7 +140,11 @@ export const MainPage = () => {
         !isValidVolume(changes.volume) ||
         !isValidBpm(changes.bpm)
       ) {
-        return;
+        return {
+          success: false,
+          code: 'INVALID_TRACK_CHANGES',
+          message: 'Invalid track properties'
+        };
       }
 
       const updatedTrack: AudioTrack = {
@@ -138,41 +161,111 @@ export const MainPage = () => {
         applyTrackConfig(updatedTrack);
         setVolume(updatedTrack.volume);
       }
+
+      return { success: true };
     },
     [tracks, updateTrack, isPlaying, applyTrackConfig, setVolume]
   );
 
+  const handleRemoteReorderTracks = useCallback(
+    (sourceTrackId: string, targetTrackId: string): RemoteCommandExecutionResult => {
+      if (sourceTrackId === targetTrackId) {
+        return {
+          success: false,
+          code: 'INVALID_REORDER',
+          message: 'Source and target track must be different'
+        };
+      }
+
+      const hasSource = tracks.some((track) => track.id === sourceTrackId);
+      const hasTarget = tracks.some((track) => track.id === targetTrackId);
+
+      if (!hasSource || !hasTarget) {
+        return {
+          success: false,
+          code: 'TRACK_NOT_FOUND',
+          message: 'One or more tracks were not found'
+        };
+      }
+
+      reorderTracks(sourceTrackId, targetTrackId);
+      return { success: true };
+    },
+    [tracks, reorderTracks]
+  );
+
   const handleRemoteDeleteTrack = useCallback(
-    (trackId: string) => {
-      if (trackId === isPlaying || trackId === fadingOutTrackId) return;
-      if (!tracks.some((track) => track.id === trackId)) return;
+    (trackId: string): RemoteCommandExecutionResult => {
+      if (!tracks.some((track) => track.id === trackId)) {
+        return {
+          success: false,
+          code: 'TRACK_NOT_FOUND',
+          message: 'Track not found'
+        };
+      }
+
+      if (trackId === isPlaying || trackId === fadingOutTrackId) {
+        return {
+          success: false,
+          code: 'TRACK_ACTIVE',
+          message: 'Cannot delete a track that is currently playing or fading out'
+        };
+      }
 
       removeTrack(trackId);
+      return { success: true };
     },
     [tracks, isPlaying, fadingOutTrackId, removeTrack]
   );
 
   const handleRemoteAddTonalTrack = useCallback(
-    async (key: TonalPadKey) => {
+    async (key: TonalPadKey): Promise<RemoteCommandExecutionResult> => {
       const bankPath = activeTonalBankPathRef.current;
-      if (!bankPath) return;
+      if (!bankPath) {
+        return {
+          success: false,
+          code: 'TONAL_BANK_NOT_CONFIGURED',
+          message: 'Tonal pad bank is not configured'
+        };
+      }
 
       try {
         const validation = await window.api.validateTonalPadBank(bankPath);
 
         // El banco cambió mientras se realizaba la validación.
-        if (activeTonalBankPathRef.current !== bankPath) return;
-        if (!validation.availableKeys.includes(key)) return;
+        if (activeTonalBankPathRef.current !== bankPath) {
+          return {
+            success: false,
+            code: 'TONAL_BANK_CHANGED',
+            message: 'Tonal pad bank changed during validation'
+          };
+        }
+
+        if (!validation.availableKeys.includes(key)) {
+          return {
+            success: false,
+            code: 'TONAL_KEY_UNAVAILABLE',
+            message: `Tonal pad key ${key} is not available in the current bank`
+          };
+        }
 
         addTonalTrack(key);
+        return { success: true };
       } catch (error) {
         console.error('[RemoteControl] Failed to validate tonal pad bank:', error);
+        return {
+          success: false,
+          code: 'TONAL_BANK_VALIDATION_FAILED',
+          message: 'Failed to validate tonal pad bank'
+        };
       }
     },
     [addTonalTrack]
   );
 
   useRemoteControl({
+    isReady: !isLoading,
+
     tracks,
     playingTrackId: isPlaying,
     availableTonalKeys,
@@ -191,11 +284,11 @@ export const MainPage = () => {
     currentTime,
     duration,
 
-    toggleMetronome: metronome.toggle,
+    toggleMetronome: handleRemoteToggleMetronome,
     playTrack,
-    stopPlayback,
+    stopPlayback: handleRemoteStopPlayback,
     updateRemoteTrack: handleRemoteUpdateTrack,
-    reorderRemoteTracks: reorderTracks,
+    reorderRemoteTracks: handleRemoteReorderTracks,
     deleteRemoteTrack: handleRemoteDeleteTrack,
     addRemoteTonalTrack: handleRemoteAddTonalTrack
   });

@@ -1,8 +1,20 @@
-import type { RemoteCommand, RemoteState, RemoteTrack, TonalPadKey } from '@bgpads/shared';
-import type { AudioTrack } from '@renderer/types';
+import type {
+  RemoteCommand,
+  RemoteCommandRequest,
+  RemoteCommandResponse,
+  RemoteState,
+  RemoteTrack,
+  TonalPadKey
+} from '@bgpads/shared';
+import type { AudioTrack, RemoteCommandExecutionResult } from '@renderer/types';
 import { useEffect, useRef } from 'react';
 
+type RemoteCommandHandlerResult =
+  RemoteCommandExecutionResult | Promise<RemoteCommandExecutionResult>;
+
 interface Props {
+  isReady: boolean;
+
   tracks: AudioTrack[];
   playingTrackId: string | null;
   availableTonalKeys: TonalPadKey[];
@@ -21,16 +33,20 @@ interface Props {
   currentTime: number;
   duration: number;
 
-  toggleMetronome: () => void;
-  playTrack: (trackId: string) => void;
-  stopPlayback: () => void;
-  updateRemoteTrack: (trackId: string, changes: Omit<RemoteTrack, 'id'>) => void;
-  reorderRemoteTracks: (sourceTrackId: string, targetTrackId: string) => void;
-  deleteRemoteTrack: (trackId: string) => void;
-  addRemoteTonalTrack: (key: TonalPadKey) => void | Promise<void>;
+  toggleMetronome: () => RemoteCommandHandlerResult;
+  playTrack: (trackId: string) => RemoteCommandHandlerResult;
+  stopPlayback: () => RemoteCommandHandlerResult;
+  updateRemoteTrack: (
+    trackId: string,
+    changes: Omit<RemoteTrack, 'id'>
+  ) => RemoteCommandHandlerResult;
+  reorderRemoteTracks: (sourceTrackId: string, targetTrackId: string) => RemoteCommandHandlerResult;
+  deleteRemoteTrack: (trackId: string) => RemoteCommandHandlerResult;
+  addRemoteTonalTrack: (key: TonalPadKey) => RemoteCommandHandlerResult;
 }
 
 export const useRemoteControl = ({
+  isReady,
   tracks,
   playingTrackId,
   availableTonalKeys,
@@ -60,49 +76,125 @@ export const useRemoteControl = ({
   const latestStateRef = useRef<RemoteState | null>(null);
   const lastImmediateSignatureRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    const handleCommand = (command: RemoteCommand) => {
-      switch (command.type) {
-        case 'metronome.toggle':
-          toggleMetronome();
-          break;
-
-        case 'track.play':
-          playTrack(command.trackId);
-          break;
-
-        case 'track.stop':
-          stopPlayback();
-          break;
-
-        case 'track.update':
-          updateRemoteTrack(command.trackId, command.changes);
-          break;
-
-        case 'track.reorder':
-          reorderRemoteTracks(command.sourceTrackId, command.targetTrackId);
-          break;
-
-        case 'track.delete':
-          deleteRemoteTrack(command.trackId);
-          break;
-
-        case 'track.addTonal':
-          addRemoteTonalTrack(command.key);
-          break;
-      }
-    };
-
-    return window.api.onRemoteCommand(handleCommand);
-  }, [
-    stopPlayback,
+  const commandHandlersRef = useRef({
+    isReady,
     toggleMetronome,
     playTrack,
+    stopPlayback,
     updateRemoteTrack,
     reorderRemoteTracks,
     deleteRemoteTrack,
     addRemoteTonalTrack
-  ]);
+  });
+
+  commandHandlersRef.current = {
+    isReady,
+    toggleMetronome,
+    playTrack,
+    stopPlayback,
+    updateRemoteTrack,
+    reorderRemoteTracks,
+    deleteRemoteTrack,
+    addRemoteTonalTrack
+  };
+
+  useEffect(() => {
+    const executeCommand = async (
+      command: RemoteCommand
+    ): Promise<RemoteCommandExecutionResult> => {
+      const handlers = commandHandlersRef.current;
+
+      if (!handlers.isReady) {
+        return {
+          success: false,
+          code: 'DESKTOP_NOT_READY',
+          message: 'Desktop application is still loading'
+        };
+      }
+
+      switch (command.type) {
+        case 'metronome.toggle':
+          return await handlers.toggleMetronome();
+
+        case 'track.play':
+          return await handlers.playTrack(command.trackId);
+
+        case 'track.stop':
+          return await handlers.stopPlayback();
+
+        case 'track.update':
+          return await handlers.updateRemoteTrack(command.trackId, command.changes);
+
+        case 'track.reorder':
+          return await handlers.reorderRemoteTracks(command.sourceTrackId, command.targetTrackId);
+
+        case 'track.delete':
+          return await handlers.deleteRemoteTrack(command.trackId);
+
+        case 'track.addTonal':
+          return await handlers.addRemoteTonalTrack(command.key);
+      }
+    };
+
+    const handleCommandRequest = async (request: RemoteCommandRequest) => {
+      let response: RemoteCommandResponse;
+
+      try {
+        const result = await executeCommand(request.command);
+
+        if (result.success) {
+          response = {
+            type: 'command.response',
+            requestId: request.requestId,
+            success: true
+          };
+        } else {
+          response = {
+            type: 'command.response',
+            requestId: request.requestId,
+            success: false,
+            error: {
+              code: result.code,
+              message: result.message
+            }
+          };
+        }
+      } catch (error) {
+        console.error('[RemoteControl] Failed to execute command request:', error);
+
+        response = {
+          type: 'command.response',
+          requestId: request.requestId,
+          success: false,
+          error: {
+            code: 'COMMAND_FAILED',
+            message:
+              error instanceof Error && error.message.trim()
+                ? error.message
+                : 'Failed to execute remote command'
+          }
+        };
+      }
+
+      window.api.sendRemoteCommandResponse(response);
+    };
+
+    const unsubscribeRequest = window.api.onRemoteCommandRequest((request) => {
+      void handleCommandRequest(request);
+    });
+
+    // Compatibilidad temporal con comandos anteriores sin requestId.
+    const unsubscribeLegacy = window.api.onRemoteCommand((command) => {
+      void executeCommand(command).catch((error) => {
+        console.error('[RemoteControl] Failed to execute legacy command:', error);
+      });
+    });
+
+    return () => {
+      unsubscribeRequest();
+      unsubscribeLegacy();
+    };
+  }, []);
 
   useEffect(() => {
     const state: RemoteState = {

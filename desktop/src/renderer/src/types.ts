@@ -59,3 +59,11 @@ export interface Dimensions {
   width: number;
   height: number;
 }
+
+export type RemoteCommandExecutionResult =
+  | { success: true }
+  | {
+      success: false;
+      code: string;
+      message: string;
+    };
