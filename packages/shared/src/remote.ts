@@ -59,3 +59,25 @@ export type RemoteCommand =
       type: 'track.addTonal';
       key: TonalPadKey;
     };
+
+export interface RemoteCommandRequest {
+  type: 'command.request';
+  requestId: string;
+  command: RemoteCommand;
+}
+
+export type RemoteCommandResponse =
+  | {
+      type: 'command.response';
+      requestId: string;
+      success: true;
+    }
+  | {
+      type: 'command.response';
+      requestId: string;
+      success: false;
+      error: {
+        code: string;
+        message: string;
+      };
+    };

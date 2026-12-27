@@ -1,8 +1,9 @@
-import type { RemoteCommand } from './remote.js';
+import type { RemoteCommand, RemoteCommandRequest, RemoteCommandResponse } from './remote.js';
 import {
   isValidBpm,
   isValidColor,
   isValidNumber,
+  isValidObject,
   isValidText,
   isValidTonalKey,
   isValidTrack,
@@ -11,12 +12,8 @@ import {
 
 import type { RemoteState } from './remote.js';
 
-export const isRemoteState = (value: unknown): value is RemoteState => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  const state = value as Record<string, unknown>;
+export const isRemoteState = (state: unknown): state is RemoteState => {
+  if (!isValidObject(state)) return false;
 
   // TODO: refactor this ?
   return (
@@ -40,12 +37,8 @@ export const isRemoteState = (value: unknown): value is RemoteState => {
   );
 };
 
-export const isRemoteCommand = (value: unknown): value is RemoteCommand => {
-  if (typeof value !== 'object' || value === null || !('type' in value)) {
-    return false;
-  }
-
-  const command = value as Record<string, unknown>;
+export const isRemoteCommand = (command: unknown): command is RemoteCommand => {
+  if (!isValidObject(command)) return false;
 
   switch (command.type) {
     case 'metronome.toggle':
@@ -92,4 +85,47 @@ export const isRemoteCommand = (value: unknown): value is RemoteCommand => {
     default:
       return false;
   }
+};
+
+export const isRemoteCommandRequest = (request: unknown): request is RemoteCommandRequest => {
+  if (!isValidObject(request)) return false;
+
+  return (
+    request.type === 'command.request' &&
+    typeof request.requestId === 'string' &&
+    request.requestId.trim().length > 0 &&
+    isRemoteCommand(request.command)
+  );
+};
+
+export const isRemoteCommandResponse = (response: unknown): response is RemoteCommandResponse => {
+  if (!isValidObject(response)) return false;
+
+  if (
+    response.type !== 'command.response' ||
+    typeof response.requestId !== 'string' ||
+    response.requestId.trim().length === 0
+  ) {
+    return false;
+  }
+
+  if (response.success === true) return true;
+  if (response.success !== false) return false;
+
+  if (
+    typeof response.error !== 'object' ||
+    response.error === null ||
+    Array.isArray(response.error)
+  ) {
+    return false;
+  }
+
+  const error = response.error as Record<string, unknown>;
+
+  return (
+    typeof error.code === 'string' &&
+    error.code.trim().length > 0 &&
+    typeof error.message === 'string' &&
+    error.message.trim().length > 0
+  );
 };

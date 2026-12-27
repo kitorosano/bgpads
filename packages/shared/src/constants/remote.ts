@@ -1,1 +1,0 @@
-export const REMOTE_CONTROL_PORT = 17891;

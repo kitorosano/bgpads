@@ -1,6 +1,10 @@
 import { DEFAULT_BPM, MAX_BPM, MAX_TRACK_VOLUME, MIN_BPM, MIN_TRACK_VOLUME } from './audio.js';
 import { TONAL_PAD_KEYS } from './tonalPad.js';
 
+export const isValidObject = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
+
 export const clampBpm = (value: number | string): number => {
   const parsed = typeof value === 'string' ? parseFloat(value) : value;
   const safeValue = Number.isFinite(parsed) ? parsed : DEFAULT_BPM;
@@ -56,14 +60,9 @@ export const isValidTonalKey = (value: unknown): boolean => {
   return isIncluded;
 };
 
-export const isValidTrack = (value: unknown): boolean => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  const track = value as Record<string, unknown>;
-
+export const isValidTrack = (track: unknown): boolean => {
   return (
+    isValidObject(track) &&
     isValidText(track.id) &&
     isValidText(track.name) &&
     isValidText(track.color) &&
