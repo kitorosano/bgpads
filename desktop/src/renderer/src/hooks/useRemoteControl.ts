@@ -183,16 +183,8 @@ export const useRemoteControl = ({
       void handleCommandRequest(request);
     });
 
-    // Compatibilidad temporal con comandos anteriores sin requestId.
-    const unsubscribeLegacy = window.api.onRemoteCommand((command) => {
-      void executeCommand(command).catch((error) => {
-        console.error('[RemoteControl] Failed to execute legacy command:', error);
-      });
-    });
-
     return () => {
       unsubscribeRequest();
-      unsubscribeLegacy();
     };
   }, []);
 

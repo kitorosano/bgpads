@@ -1,9 +1,4 @@
-import type {
-  RemoteCommand,
-  RemoteCommandRequest,
-  RemoteCommandResponse,
-  RemoteState
-} from '@bgpads/shared';
+import type { RemoteCommandRequest, RemoteCommandResponse, RemoteState } from '@bgpads/shared';
 import { ElectronAPI } from '@electron-toolkit/preload';
 import type { RemoteConnectionInfo, TonalPadBankValidation } from '../types';
 
@@ -38,7 +33,6 @@ declare global {
       onMenuExportTracks: (callback: () => void) => () => void;
       onMenuImportTracks: (callback: () => void) => () => void;
 
-      onRemoteCommand: (callback: (command: RemoteCommand) => void) => () => void;
       onRemoteCommandRequest: (callback: (request: RemoteCommandRequest) => void) => () => void;
       sendRemoteCommandResponse: (response: RemoteCommandResponse) => void;
     };

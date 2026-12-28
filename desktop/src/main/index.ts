@@ -288,9 +288,6 @@ app.whenReady().then(() => {
   });
 
   const remoteControlServer = createRemoteControlServer({
-    onCommand: (command) => {
-      mainWindow?.webContents.send('remote-command', command);
-    },
     onCommandRequest: (request) => remoteCommandBridge.dispatch(request)
   });
   ipcMain.on('remote-command-response', (event, response: unknown) => {

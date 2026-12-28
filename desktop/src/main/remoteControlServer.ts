@@ -1,10 +1,8 @@
 import {
-  parseRemoteCommand,
   parseRemoteCommandRequest,
   REMOTE_CONTROL_PORT,
   serializeRemoteCommandResponse,
   serializeRemoteState,
-  type RemoteCommand,
   type RemoteCommandRequest,
   type RemoteCommandResponse,
   type RemoteState
@@ -16,8 +14,7 @@ import { extname, join, relative, resolve } from 'path';
 import { WebSocketServer } from 'ws';
 
 interface Props {
-  onCommand: (command: RemoteCommand) => void;
-  onCommandRequest?: (request: RemoteCommandRequest) => Promise<RemoteCommandResponse>;
+  onCommandRequest: (request: RemoteCommandRequest) => Promise<RemoteCommandResponse>;
 }
 
 const getRemoteDistPath = (): string => {
@@ -37,7 +34,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.ico': 'image/x-icon'
 };
 
-export const createRemoteControlServer = ({ onCommand, onCommandRequest }: Props) => {
+export const createRemoteControlServer = ({ onCommandRequest }: Props) => {
   const remoteDistPath = getRemoteDistPath();
 
   const httpServer = createServer((request, response) => {
@@ -91,60 +88,39 @@ export const createRemoteControlServer = ({ onCommand, onCommandRequest }: Props
 
       const request = parseRemoteCommandRequest(message);
 
-      if (request) {
-        let response: RemoteCommandResponse;
+      if (!request) {
+        console.warn('[RemoteControl] Invalid command request received');
+        return;
+      }
 
-        if (!onCommandRequest) {
-          response = {
-            type: 'command.response',
-            requestId: request.requestId,
-            success: false,
-            error: {
-              code: 'NOT_IMPLEMENTED',
-              message: 'Command acknowledgments are not available yet'
-            }
-          };
-        } else {
-          try {
-            response = await onCommandRequest(request);
-          } catch (error) {
-            console.error('[RemoteControl] Command failed:', error);
+      let response: RemoteCommandResponse;
 
-            response = {
-              type: 'command.response',
-              requestId: request.requestId,
-              success: false,
-              error: {
-                code: 'COMMAND_FAILED',
-                message: 'Failed to execute remote command'
-              }
-            };
+      try {
+        response = await onCommandRequest(request);
+      } catch (error) {
+        console.error('[RemoteControl] Command failed:', error);
+
+        response = {
+          type: 'command.response',
+          requestId: request.requestId,
+          success: false,
+          error: {
+            code: 'COMMAND_FAILED',
+            message: 'Failed to execute remote command'
           }
-        }
+        };
+      }
 
-        // La respuesta debe corresponder a esta solicitud.
-        if (response.requestId !== request.requestId) {
-          console.error('[RemoteControl] Mismatched response ID');
-          return;
-        }
-
-        // Respondemos únicamente al cliente que envió el comando.
-        if (socket.readyState === socket.OPEN) {
-          socket.send(serializeRemoteCommandResponse(response));
-        }
-
+      // La respuesta debe corresponder a esta solicitud.
+      if (response.requestId !== request.requestId) {
+        console.error('[RemoteControl] Mismatched response ID');
         return;
       }
 
-      // Compatibilidad temporal con comandos anteriores.
-      const command = parseRemoteCommand(message);
-
-      if (!command) {
-        console.warn('[RemoteControl] Invalid command received');
-        return;
+      // Respondemos únicamente al cliente que envió el comando.
+      if (socket.readyState === socket.OPEN) {
+        socket.send(serializeRemoteCommandResponse(response));
       }
-
-      onCommand(command);
     });
 
     socket.on('close', () => {

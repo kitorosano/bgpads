@@ -1,9 +1,4 @@
-import type {
-  RemoteCommand,
-  RemoteCommandRequest,
-  RemoteCommandResponse,
-  RemoteState
-} from '@bgpads/shared';
+import type { RemoteCommandRequest, RemoteCommandResponse, RemoteState } from '@bgpads/shared';
 import { electronAPI } from '@electron-toolkit/preload';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { TonalPadBankValidation } from '../types';
@@ -64,13 +59,6 @@ const api = {
     const subscription = (_event: Electron.IpcRendererEvent) => callback();
     ipcRenderer.on('menu-import-tracks', subscription);
     return () => ipcRenderer.removeListener('menu-import-tracks', subscription);
-  },
-
-  onRemoteCommand: (callback: (command: RemoteCommand) => void) => {
-    const subscription = (_event: Electron.IpcRendererEvent, command: RemoteCommand) =>
-      callback(command);
-    ipcRenderer.on('remote-command', subscription);
-    return () => ipcRenderer.removeListener('remote-command', subscription);
   },
 
   onRemoteCommandRequest: (callback: (request: RemoteCommandRequest) => void) => {
