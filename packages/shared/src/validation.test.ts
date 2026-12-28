@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BPM, MAX_BPM, MAX_TRACK_VOLUME, MIN_BPM, MIN_TRACK_VOLUME } from './audio.js';
 import {
   clampBpm,
+  isValidBeatAccents,
   isValidBpm,
   isValidColor,
   isValidNumber,
+  isValidObject,
   isValidText,
   isValidTonalKey,
   isValidTrack,
@@ -161,6 +163,58 @@ describe('isValidTonalKey', () => {
     expect(isValidTonalKey(null)).toBe(false);
     expect(isValidTonalKey(123)).toBe(false);
     expect(isValidTonalKey(undefined)).toBe(false);
+  });
+});
+
+describe('isValidObject', () => {
+  it('should accept plain objects', () => {
+    expect(isValidObject({})).toBe(true);
+    expect(isValidObject({ a: 1 })).toBe(true);
+  });
+
+  it('should reject non-object values and arrays', () => {
+    expect(isValidObject(null)).toBe(false);
+    expect(isValidObject(undefined)).toBe(false);
+    expect(isValidObject([])).toBe(false);
+    expect(isValidObject('object')).toBe(false);
+    expect(isValidObject(123)).toBe(false);
+    expect(isValidObject(true)).toBe(false);
+  });
+});
+
+describe('isValidBeatAccents', () => {
+  it('should accept arrays of non-negative integers', () => {
+    expect(isValidBeatAccents([])).toBe(true);
+    expect(isValidBeatAccents([0])).toBe(true);
+    expect(isValidBeatAccents([0, 2])).toBe(true);
+    expect(isValidBeatAccents([1, 0, 0, 0])).toBe(true);
+    expect(isValidBeatAccents([0, 1, 2, 3])).toBe(true);
+  });
+
+  it('should reject arrays with negative or non-integer numbers', () => {
+    expect(isValidBeatAccents([-1])).toBe(false);
+    expect(isValidBeatAccents([0, -2])).toBe(false);
+    expect(isValidBeatAccents([0.5])).toBe(false);
+    expect(isValidBeatAccents([1, 0.5, 0, 0])).toBe(false);
+  });
+
+  it('should reject arrays with non-finite or non-numeric entries', () => {
+    expect(isValidBeatAccents([NaN])).toBe(false);
+    expect(isValidBeatAccents([Infinity])).toBe(false);
+    expect(isValidBeatAccents([-Infinity])).toBe(false);
+    expect(isValidBeatAccents(['0'])).toBe(false);
+    expect(isValidBeatAccents([null])).toBe(false);
+    expect(isValidBeatAccents([undefined])).toBe(false);
+    expect(isValidBeatAccents([{}])).toBe(false);
+  });
+
+  it('should reject non-array values', () => {
+    expect(isValidBeatAccents(null)).toBe(false);
+    expect(isValidBeatAccents(undefined)).toBe(false);
+    expect(isValidBeatAccents('1,0,0,0')).toBe(false);
+    expect(isValidBeatAccents(0)).toBe(false);
+    expect(isValidBeatAccents(true)).toBe(false);
+    expect(isValidBeatAccents({})).toBe(false);
   });
 });
 

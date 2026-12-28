@@ -1,5 +1,6 @@
 import type { RemoteCommand, RemoteCommandRequest, RemoteCommandResponse } from './remote.js';
 import {
+  isValidBeatAccents,
   isValidBpm,
   isValidColor,
   isValidNumber,
@@ -29,8 +30,7 @@ export const isRemoteState = (state: unknown): state is RemoteState => {
     typeof state.metronomePlaying === 'boolean' &&
     Number.isInteger(state.currentBeat) &&
     typeof state.timeSignature === 'string' &&
-    Array.isArray(state.beatAccents) &&
-    state.beatAccents.every(isValidNumber) &&
+    isValidBeatAccents(state.beatAccents) &&
     isValidNumber(state.playbackProgress) &&
     isValidNumber(state.currentTime) &&
     isValidNumber(state.duration)
@@ -51,15 +51,11 @@ export const isRemoteCommand = (command: unknown): command is RemoteCommand => {
       return true;
 
     case 'track.update': {
-      if (
-        typeof command.trackId !== 'string' ||
-        typeof command.changes !== 'object' ||
-        command.changes === null
-      ) {
+      if (!isValidText(command.trackId) || !isValidObject(command.changes)) {
         return false;
       }
 
-      const changes = command.changes as Record<string, unknown>;
+      const { changes } = command;
 
       return (
         isValidText(changes.name) &&
@@ -92,8 +88,7 @@ export const isRemoteCommandRequest = (request: unknown): request is RemoteComma
 
   return (
     request.type === 'command.request' &&
-    typeof request.requestId === 'string' &&
-    request.requestId.trim().length > 0 &&
+    isValidText(request.requestId) &&
     isRemoteCommand(request.command)
   );
 };
@@ -101,31 +96,16 @@ export const isRemoteCommandRequest = (request: unknown): request is RemoteComma
 export const isRemoteCommandResponse = (response: unknown): response is RemoteCommandResponse => {
   if (!isValidObject(response)) return false;
 
-  if (
-    response.type !== 'command.response' ||
-    typeof response.requestId !== 'string' ||
-    response.requestId.trim().length === 0
-  ) {
+  if (response.type !== 'command.response' || !isValidText(response.requestId)) {
     return false;
   }
 
   if (response.success === true) return true;
   if (response.success !== false) return false;
 
-  if (
-    typeof response.error !== 'object' ||
-    response.error === null ||
-    Array.isArray(response.error)
-  ) {
+  if (!isValidObject(response.error)) {
     return false;
   }
 
-  const error = response.error as Record<string, unknown>;
-
-  return (
-    typeof error.code === 'string' &&
-    error.code.trim().length > 0 &&
-    typeof error.message === 'string' &&
-    error.message.trim().length > 0
-  );
+  return isValidText(response.error.code) && isValidText(response.error.message);
 };

@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_BPM, MAX_TRACK_VOLUME, MIN_BPM, MIN_TRACK_VOLUME } from './audio.js';
-import type { RemoteState } from './remote.js';
-import { isRemoteCommand, isRemoteState } from './remoteValidation.js';
+import type {
+  RemoteCommand,
+  RemoteCommandRequest,
+  RemoteCommandResponse,
+  RemoteState
+} from './remote.js';
+import {
+  parseRemoteCommand,
+  parseRemoteCommandRequest,
+  parseRemoteCommandResponse,
+  parseRemoteState,
+  serializeRemoteCommand,
+  serializeRemoteCommandRequest,
+  serializeRemoteCommandResponse,
+  serializeRemoteState
+} from './remoteProtocol.js';
+import {
+  isRemoteCommand,
+  isRemoteCommandRequest,
+  isRemoteCommandResponse,
+  isRemoteState
+} from './remoteValidation.js';
 import { TONAL_PAD_KEYS } from './tonalPad.js';
 
 describe('isRemoteCommand', () => {
@@ -108,6 +128,19 @@ describe('isRemoteCommand', () => {
             type: 'track.update',
             trackId: 'track-1',
             changes
+          })
+        ).toBe(false);
+      }
+    );
+
+    it.each(['', '   ', null, undefined, 123])(
+      'should reject invalid trackId: %j',
+      (trackId) => {
+        expect(
+          isRemoteCommand({
+            type: 'track.update',
+            trackId,
+            changes: validTrack
           })
         ).toBe(false);
       }
@@ -274,6 +307,22 @@ describe('isRemoteState', () => {
         })
       ).toBe(true);
     });
+
+    it('should accept empty and non-negative integer beatAccents', () => {
+      expect(
+        isRemoteState({
+          ...validState,
+          beatAccents: []
+        })
+      ).toBe(true);
+
+      expect(
+        isRemoteState({
+          ...validState,
+          beatAccents: [0, 2]
+        })
+      ).toBe(true);
+    });
   });
 
   describe('invalid root values', () => {
@@ -380,7 +429,11 @@ describe('isRemoteState', () => {
       { currentBeat: '1' },
       { timeSignature: 4 },
       { beatAccents: '1,0,0,0' },
-      // { beatAccents: [1, 0.5, 0, 0] }, TODO: should be validated with a isValidBeatAccents function
+      { beatAccents: [1, 0.5, 0, 0] },
+      { beatAccents: [-1] },
+      { beatAccents: [NaN] },
+      { beatAccents: [Infinity] },
+      { beatAccents: ['0'] },
       { playbackProgress: NaN },
       { currentTime: Infinity },
       { duration: '60' }
@@ -391,6 +444,322 @@ describe('isRemoteState', () => {
           ...changes
         })
       ).toBe(false);
+    });
+  });
+});
+
+describe('isRemoteCommandRequest', () => {
+  const validCommand: RemoteCommand = {
+    type: 'track.play',
+    trackId: 'track-1'
+  };
+
+  it('should accept valid command requests', () => {
+    const requests: RemoteCommandRequest[] = [
+      {
+        type: 'command.request',
+        requestId: 'req-1',
+        command: validCommand
+      },
+      {
+        type: 'command.request',
+        requestId: 'req-2',
+        command: { type: 'metronome.toggle' }
+      },
+      {
+        type: 'command.request',
+        requestId: 'req-3',
+        command: {
+          type: 'track.update',
+          trackId: 'track-1',
+          changes: {
+            name: 'Pad C',
+            color: '#112233',
+            volume: 1,
+            bpm: 120
+          }
+        }
+      }
+    ];
+
+    for (const request of requests) {
+      expect(isRemoteCommandRequest(request)).toBe(true);
+    }
+  });
+
+  it.each([null, undefined, 123, 'command.request', true, [], {}])(
+    'should reject invalid root value: %j',
+    (value) => {
+      expect(isRemoteCommandRequest(value)).toBe(false);
+    }
+  );
+
+  it.each([undefined, '', 'command.response', 'track.play', 123])(
+    'should reject invalid type: %j',
+    (type) => {
+      expect(
+        isRemoteCommandRequest({
+          type,
+          requestId: 'req-1',
+          command: validCommand
+        })
+      ).toBe(false);
+    }
+  );
+
+  it.each([undefined, null, '', '   ', 123, {}])(
+    'should reject invalid requestId: %j',
+    (requestId) => {
+      expect(
+        isRemoteCommandRequest({
+          type: 'command.request',
+          requestId,
+          command: validCommand
+        })
+      ).toBe(false);
+    }
+  );
+
+  it.each([
+    undefined,
+    null,
+    {},
+    [],
+    { type: 'unknown' },
+    { type: 'track.play', trackId: '' }
+  ])('should reject invalid command: %j', (command) => {
+    expect(
+      isRemoteCommandRequest({
+        type: 'command.request',
+        requestId: 'req-1',
+        command
+      })
+    ).toBe(false);
+  });
+});
+
+describe('isRemoteCommandResponse', () => {
+  it('should accept a valid success response', () => {
+    const response: RemoteCommandResponse = {
+      type: 'command.response',
+      requestId: 'req-1',
+      success: true
+    };
+
+    expect(isRemoteCommandResponse(response)).toBe(true);
+  });
+
+  it('should accept a valid error response', () => {
+    const response: RemoteCommandResponse = {
+      type: 'command.response',
+      requestId: 'req-1',
+      success: false,
+      error: {
+        code: 'TRACK_NOT_FOUND',
+        message: 'Track not found'
+      }
+    };
+
+    expect(isRemoteCommandResponse(response)).toBe(true);
+  });
+
+  it.each([null, undefined, 123, 'command.response', true, [], {}])(
+    'should reject invalid root value: %j',
+    (value) => {
+      expect(isRemoteCommandResponse(value)).toBe(false);
+    }
+  );
+
+  it.each([undefined, '', 'command.request', 123])('should reject invalid type: %j', (type) => {
+    expect(
+      isRemoteCommandResponse({
+        type,
+        requestId: 'req-1',
+        success: true
+      })
+    ).toBe(false);
+  });
+
+  it.each([undefined, null, '', '   ', 123, {}])(
+    'should reject invalid requestId: %j',
+    (requestId) => {
+      expect(
+        isRemoteCommandResponse({
+          type: 'command.response',
+          requestId,
+          success: true
+        })
+      ).toBe(false);
+    }
+  );
+
+  it.each([undefined, null, 'true', 1, 0, {}])(
+    'should reject invalid success flag: %j',
+    (success) => {
+      expect(
+        isRemoteCommandResponse({
+          type: 'command.response',
+          requestId: 'req-1',
+          success
+        })
+      ).toBe(false);
+    }
+  );
+
+  it.each([undefined, null, [], 'error', 123, {}])(
+    'should reject error response with invalid error object: %j',
+    (error) => {
+      expect(
+        isRemoteCommandResponse({
+          type: 'command.response',
+          requestId: 'req-1',
+          success: false,
+          error
+        })
+      ).toBe(false);
+    }
+  );
+
+  it.each([
+    { code: '', message: 'Failed' },
+    { code: '   ', message: 'Failed' },
+    { code: null, message: 'Failed' },
+    { code: 123, message: 'Failed' },
+    { code: 'ERR', message: '' },
+    { code: 'ERR', message: '   ' },
+    { code: 'ERR', message: null },
+    { code: 'ERR', message: 123 }
+  ])('should reject error response with invalid error fields: %j', (error) => {
+    expect(
+      isRemoteCommandResponse({
+        type: 'command.response',
+        requestId: 'req-1',
+        success: false,
+        error
+      })
+    ).toBe(false);
+  });
+});
+
+describe('remoteProtocol', () => {
+  const validCommand: RemoteCommand = {
+    type: 'track.play',
+    trackId: 'track-1'
+  };
+
+  const validState: RemoteState = {
+    tracks: [
+      {
+        id: 'track-1',
+        name: 'Piano',
+        color: '#336699',
+        volume: 1,
+        bpm: 120
+      }
+    ],
+    playingTrackId: null,
+    availableTonalKeys: [...TONAL_PAD_KEYS],
+    fadingOutTrackId: null,
+    fadeOutDuration: 0,
+    fadeOutStartedAt: null,
+    bpm: 120,
+    metronomePlaying: false,
+    currentBeat: 0,
+    timeSignature: '4/4',
+    beatAccents: [0],
+    playbackProgress: 0,
+    currentTime: 0,
+    duration: 0
+  };
+
+  const validRequest: RemoteCommandRequest = {
+    type: 'command.request',
+    requestId: 'req-1',
+    command: validCommand
+  };
+
+  const validSuccessResponse: RemoteCommandResponse = {
+    type: 'command.response',
+    requestId: 'req-1',
+    success: true
+  };
+
+  const validErrorResponse: RemoteCommandResponse = {
+    type: 'command.response',
+    requestId: 'req-1',
+    success: false,
+    error: {
+      code: 'COMMAND_FAILED',
+      message: 'Something went wrong'
+    }
+  };
+
+  describe('command serialize/parse', () => {
+    it('should serialize and parse a valid command', () => {
+      const serialized = serializeRemoteCommand(validCommand);
+      expect(parseRemoteCommand(serialized)).toEqual(validCommand);
+    });
+
+    it('should return null for malformed JSON or invalid command payloads', () => {
+      expect(parseRemoteCommand('{invalid-json')).toBeNull();
+      expect(parseRemoteCommand(JSON.stringify({ type: 'unknown' }))).toBeNull();
+      expect(parseRemoteCommand(JSON.stringify({ type: 'track.play', trackId: '' }))).toBeNull();
+    });
+  });
+
+  describe('state serialize/parse', () => {
+    it('should serialize and parse a valid state', () => {
+      const serialized = serializeRemoteState(validState);
+      expect(parseRemoteState(serialized)).toEqual(validState);
+    });
+
+    it('should return null for malformed JSON or invalid state payloads', () => {
+      expect(parseRemoteState('{invalid-json')).toBeNull();
+      expect(parseRemoteState(JSON.stringify({}))).toBeNull();
+      expect(
+        parseRemoteState(JSON.stringify({ ...validState, beatAccents: [0.5] }))
+      ).toBeNull();
+    });
+  });
+
+  describe('command request serialize/parse', () => {
+    it('should serialize and parse a valid command request', () => {
+      const serialized = serializeRemoteCommandRequest(validRequest);
+      expect(parseRemoteCommandRequest(serialized)).toEqual(validRequest);
+    });
+
+    it('should return null for malformed JSON or invalid request payloads', () => {
+      expect(parseRemoteCommandRequest('{invalid-json')).toBeNull();
+      expect(
+        parseRemoteCommandRequest(JSON.stringify({ ...validRequest, requestId: '   ' }))
+      ).toBeNull();
+      expect(parseRemoteCommandRequest(JSON.stringify(validCommand))).toBeNull();
+    });
+  });
+
+  describe('command response serialize/parse', () => {
+    it('should serialize and parse valid success and error responses', () => {
+      expect(
+        parseRemoteCommandResponse(serializeRemoteCommandResponse(validSuccessResponse))
+      ).toEqual(validSuccessResponse);
+      expect(
+        parseRemoteCommandResponse(serializeRemoteCommandResponse(validErrorResponse))
+      ).toEqual(validErrorResponse);
+    });
+
+    it('should return null for malformed JSON or invalid response payloads', () => {
+      expect(parseRemoteCommandResponse('{invalid-json')).toBeNull();
+      expect(
+        parseRemoteCommandResponse(
+          JSON.stringify({
+            type: 'command.response',
+            requestId: 'req-1',
+            success: false,
+            error: { code: '', message: 'Missing code' }
+          })
+        )
+      ).toBeNull();
+      expect(parseRemoteCommandResponse(JSON.stringify(validRequest))).toBeNull();
     });
   });
 });

@@ -60,6 +60,13 @@ export const isValidTonalKey = (value: unknown): boolean => {
   return isIncluded;
 };
 
+export const isValidBeatAccents = (value: unknown): value is number[] => {
+  return (
+    Array.isArray(value) &&
+    value.every((beat) => isValidNumber(beat) && Number.isInteger(beat) && beat >= 0)
+  );
+};
+
 export const isValidTrack = (track: unknown): boolean => {
   return (
     isValidObject(track) &&
