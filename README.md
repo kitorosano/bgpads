@@ -1,7 +1,7 @@
 # BGPads
 
 <div align="center">
-  <img src="resources/logo.png" alt="BGPads Logo" width="150" height="150" />
+  <img src="desktop/resources/logo.png" alt="BGPads Logo" width="150" height="150" />
   <br />
   <h3>Ambient Audio Pads for Worship</h3>
   <p>Una aplicación profesional para la gestión de pads y ambientes en contextos de iglesia.</p>
@@ -15,7 +15,7 @@
 
 Pensada para ser utilizada en **contextos de iglesia**, su interfaz es limpia, oscura y libre de distracciones, permitiendo al usuario concentrarse en lo más importante: la adoración.
 
-![UI Mockup](resources/ui_mockup.png)
+![UI Mockup](desktop/resources/ui_mockup.png)
 
 ## 👤 Autor
 
