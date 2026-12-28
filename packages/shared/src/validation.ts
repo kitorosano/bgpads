@@ -1,4 +1,5 @@
 import { DEFAULT_BPM, MAX_BPM, MAX_TRACK_VOLUME, MIN_BPM, MIN_TRACK_VOLUME } from './audio.js';
+import { isValidTimeSignature, METRONOME_MAX_NUMERATOR } from './metronome.js';
 import { TONAL_PAD_KEYS } from './tonalPad.js';
 
 export const isValidObject = (value: unknown): value is Record<string, unknown> => {
@@ -63,7 +64,13 @@ export const isValidTonalKey = (value: unknown): boolean => {
 export const isValidBeatAccents = (value: unknown): value is number[] => {
   return (
     Array.isArray(value) &&
-    value.every((beat) => isValidNumber(beat) && Number.isInteger(beat) && beat >= 0)
+    value.every(
+      (beat) =>
+        isValidNumber(beat) &&
+        Number.isInteger(beat) &&
+        beat >= 0 &&
+        beat < METRONOME_MAX_NUMERATOR
+    )
   );
 };
 
@@ -74,6 +81,7 @@ export const isValidTrack = (track: unknown): boolean => {
     isValidText(track.name) &&
     isValidText(track.color) &&
     isValidVolume(track.volume) &&
-    isValidBpm(track.bpm)
+    isValidBpm(track.bpm) &&
+    (track.timeSignature === undefined || isValidTimeSignature(track.timeSignature))
   );
 };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_BPM, MAX_TRACK_VOLUME, MIN_BPM, MIN_TRACK_VOLUME } from './audio.js';
+import { MAX_METRONOME_VOLUME, MIN_METRONOME_VOLUME } from './metronome.js';
 import type {
   RemoteCommand,
   RemoteCommandRequest,
@@ -45,6 +46,125 @@ describe('isRemoteCommand', () => {
     it('should accept a valid command', () => {
       expect(isRemoteCommand({ type: 'metronome.toggle' })).toBe(true);
     });
+  });
+
+  describe('metronome.setBpm', () => {
+    it.each([MIN_BPM, 42, 120.5, MAX_BPM])('should accept valid bpm: %d', (bpm) => {
+      expect(isRemoteCommand({ type: 'metronome.setBpm', bpm })).toBe(true);
+    });
+
+    it.each([MIN_BPM - 0.1, MAX_BPM + 0.1, NaN, Infinity, '120', null, undefined])(
+      'should reject invalid bpm: %j',
+      (bpm) => {
+        expect(isRemoteCommand({ type: 'metronome.setBpm', bpm })).toBe(false);
+      }
+    );
+  });
+
+  describe('metronome.setTimeSignature', () => {
+    it('should accept valid timeSignature without grouping', () => {
+      expect(isRemoteCommand({ type: 'metronome.setTimeSignature', timeSignature: '6/8' })).toBe(
+        true
+      );
+      expect(isRemoteCommand({ type: 'metronome.setTimeSignature', timeSignature: '7/8' })).toBe(
+        true
+      );
+    });
+
+    it('should accept valid timeSignature with matching grouping', () => {
+      expect(
+        isRemoteCommand({
+          type: 'metronome.setTimeSignature',
+          timeSignature: '7/8',
+          grouping: [3, 2, 2]
+        })
+      ).toBe(true);
+    });
+
+    it.each([
+      { timeSignature: '4/3' },
+      { timeSignature: '17/4' },
+      { timeSignature: '' },
+      { timeSignature: 4 },
+      { timeSignature: '7/8', grouping: [3, 3] },
+      { timeSignature: '7/8', grouping: [] },
+      { timeSignature: '7/8', grouping: [0, 7] },
+      { timeSignature: '7/8', grouping: null },
+      { timeSignature: '4/4', grouping: '2,2' }
+    ])('should reject invalid payload: %j', (payload) => {
+      expect(isRemoteCommand({ type: 'metronome.setTimeSignature', ...payload })).toBe(false);
+    });
+  });
+
+  describe('metronome.setBeatAccentLevels', () => {
+    it('should accept valid beat accent levels', () => {
+      expect(
+        isRemoteCommand({
+          type: 'metronome.setBeatAccentLevels',
+          beatAccentLevels: [3, 1, 2, 1]
+        })
+      ).toBe(true);
+      expect(
+        isRemoteCommand({
+          type: 'metronome.setBeatAccentLevels',
+          beatAccentLevels: [3, 0, 0, 2, 0, 0]
+        })
+      ).toBe(true);
+    });
+
+    it.each([[], Array(17).fill(1), [-1, 1], [4, 1], [1.5, 1], ['3', '1'], null, undefined])(
+      'should reject invalid beatAccentLevels: %j',
+      (beatAccentLevels) => {
+        expect(
+          isRemoteCommand({
+            type: 'metronome.setBeatAccentLevels',
+            beatAccentLevels
+          })
+        ).toBe(false);
+      }
+    );
+  });
+
+  describe('metronome.setSubdivision', () => {
+    it.each([1, 2, 3, 4])('should accept valid subdivision: %d', (subdivision) => {
+      expect(isRemoteCommand({ type: 'metronome.setSubdivision', subdivision })).toBe(true);
+    });
+
+    it.each([0, 5, 1.5, NaN, '2', null, undefined])(
+      'should reject invalid subdivision: %j',
+      (subdivision) => {
+        expect(isRemoteCommand({ type: 'metronome.setSubdivision', subdivision })).toBe(false);
+      }
+    );
+  });
+
+  describe('metronome.setPulseMode', () => {
+    it.each(['auto', 'beat', 'dotted'])('should accept valid pulseMode: %s', (pulseMode) => {
+      expect(isRemoteCommand({ type: 'metronome.setPulseMode', pulseMode })).toBe(true);
+    });
+
+    it.each(['', 'AUTO', 'compound', null, undefined, 1])(
+      'should reject invalid pulseMode: %j',
+      (pulseMode) => {
+        expect(isRemoteCommand({ type: 'metronome.setPulseMode', pulseMode })).toBe(false);
+      }
+    );
+  });
+
+  describe('metronome.setVolume', () => {
+    it.each([MIN_METRONOME_VOLUME, 0.5, MAX_METRONOME_VOLUME])(
+      'should accept valid metronome volume: %d',
+      (volume) => {
+        expect(isRemoteCommand({ type: 'metronome.setVolume', volume })).toBe(true);
+      }
+    );
+
+    it.each([-0.01, 1.01, 2, NaN, Infinity, '0.5', null, undefined])(
+      'should reject invalid metronome volume: %j',
+      (volume) => {
+        expect(isRemoteCommand({ type: 'metronome.setVolume', volume })).toBe(false);
+      }
+    );
   });
 
   describe('track.play', () => {
@@ -94,6 +214,16 @@ describe('isRemoteCommand', () => {
       }
     });
 
+    it('should accept valid track changes with optional timeSignature', () => {
+      expect(
+        isRemoteCommand({
+          type: 'track.update',
+          trackId: 'track-1',
+          changes: { ...validTrack, timeSignature: '6/8' }
+        })
+      ).toBe(true);
+    });
+
     it.each([
       { volume: MIN_TRACK_VOLUME - 0.1 },
       { volume: MAX_TRACK_VOLUME + 0.1 },
@@ -109,7 +239,11 @@ describe('isRemoteCommand', () => {
       { name: 123 },
       { color: 'red' },
       { color: '#FFF' },
-      { color: '#GGGGGG' }
+      { color: '#GGGGGG' },
+      { timeSignature: '4/3' },
+      { timeSignature: '' },
+      { timeSignature: null },
+      { timeSignature: 4 }
     ])('should reject invalid changes: %j', (changes) => {
       expect(
         isRemoteCommand({
@@ -153,6 +287,34 @@ describe('isRemoteCommand', () => {
           changes: validTrack
         })
       ).toBe(false);
+    });
+  });
+
+  describe('track.setVolume', () => {
+    it.each([MIN_TRACK_VOLUME, 1, MAX_TRACK_VOLUME])(
+      'should accept valid trackId and volume: %d',
+      (volume) => {
+        expect(
+          isRemoteCommand({
+            type: 'track.setVolume',
+            trackId: 'track-1',
+            volume
+          })
+        ).toBe(true);
+      }
+    );
+
+    it.each([
+      { trackId: '', volume: 1 },
+      { trackId: '   ', volume: 1 },
+      { trackId: null, volume: 1 },
+      { trackId: 'track-1', volume: MIN_TRACK_VOLUME - 0.1 },
+      { trackId: 'track-1', volume: MAX_TRACK_VOLUME + 0.1 },
+      { trackId: 'track-1', volume: NaN },
+      { trackId: 'track-1', volume: Infinity },
+      { trackId: 'track-1', volume: '1' }
+    ])('should reject invalid track.setVolume: %j', (payload) => {
+      expect(isRemoteCommand({ type: 'track.setVolume', ...payload })).toBe(false);
     });
   });
 
@@ -228,9 +390,14 @@ describe('isRemoteState', () => {
     fadeOutStartedAt: null,
     bpm: 120,
     metronomePlaying: false,
+    metronomeVolume: 0.5,
     currentBeat: 0,
     timeSignature: '4/4',
-    beatAccents: [1, 0, 0, 0],
+    beatAccents: [0, 2],
+    beatAccentLevels: [3, 1, 2, 1],
+    metronomeSubdivision: 1,
+    metronomePulseMode: 'auto',
+    metronomeGrouping: [2, 2],
     playbackProgress: 0,
     currentTime: 0,
     duration: 0
@@ -308,6 +475,33 @@ describe('isRemoteState', () => {
       ).toBe(true);
     });
 
+    it('should accept compound and odd meter states with consistent levels and grouping', () => {
+      expect(
+        isRemoteState({
+          ...validState,
+          timeSignature: '6/8',
+          beatAccents: [0, 3],
+          beatAccentLevels: [3, 1, 1, 2, 1, 1],
+          metronomeSubdivision: 2,
+          metronomePulseMode: 'dotted',
+          metronomeGrouping: [3, 3],
+          tracks: [{ ...validTrack, timeSignature: '6/8' }]
+        })
+      ).toBe(true);
+
+      expect(
+        isRemoteState({
+          ...validState,
+          timeSignature: '7/8',
+          beatAccents: [0, 3, 5],
+          beatAccentLevels: [3, 1, 1, 2, 1, 2, 1],
+          metronomeSubdivision: 1,
+          metronomePulseMode: 'beat',
+          metronomeGrouping: [3, 2, 2]
+        })
+      ).toBe(true);
+    });
+
     it('should accept empty and non-negative integer beatAccents', () => {
       expect(
         isRemoteState({
@@ -371,7 +565,10 @@ describe('isRemoteState', () => {
       { bpm: MAX_BPM + 0.1 },
       { bpm: NaN },
       { bpm: Infinity },
-      { bpm: '120' }
+      { bpm: '120' },
+      { timeSignature: '4/3' },
+      { timeSignature: '' },
+      { timeSignature: null }
     ])('should reject invalid track field: %j', (changes) => {
       expect(
         isRemoteState({
@@ -425,15 +622,38 @@ describe('isRemoteState', () => {
       { bpm: MAX_BPM + 1 },
       { bpm: NaN },
       { metronomePlaying: 'true' },
+      { metronomeVolume: -0.1 },
+      { metronomeVolume: 1.1 },
+      { metronomeVolume: NaN },
+      { metronomeVolume: '0.5' },
       { currentBeat: 1.5 },
       { currentBeat: '1' },
       { timeSignature: 4 },
+      { timeSignature: '4/3' },
+      { timeSignature: '17/4' },
+      { timeSignature: '' },
       { beatAccents: '1,0,0,0' },
       { beatAccents: [1, 0.5, 0, 0] },
       { beatAccents: [-1] },
+      { beatAccents: [16] },
       { beatAccents: [NaN] },
       { beatAccents: [Infinity] },
       { beatAccents: ['0'] },
+      { beatAccentLevels: [3, 1, 1] },
+      { beatAccentLevels: [3, 1, 2, 1, 1] },
+      { beatAccentLevels: [4, 1, 2, 1] },
+      { beatAccentLevels: [-1, 1, 2, 1] },
+      { beatAccentLevels: '3,1,2,1' },
+      { metronomeSubdivision: 0 },
+      { metronomeSubdivision: 5 },
+      { metronomeSubdivision: '2' },
+      { metronomePulseMode: 'compound' },
+      { metronomePulseMode: null },
+      { metronomeGrouping: [3, 3] },
+      { metronomeGrouping: [2, 1] },
+      { metronomeGrouping: [0, 4] },
+      { metronomeGrouping: [] },
+      { metronomeGrouping: '2,2' },
       { playbackProgress: NaN },
       { currentTime: Infinity },
       { duration: '60' }
@@ -654,7 +874,8 @@ describe('remoteProtocol', () => {
         name: 'Piano',
         color: '#336699',
         volume: 1,
-        bpm: 120
+        bpm: 120,
+        timeSignature: '4/4'
       }
     ],
     playingTrackId: null,
@@ -664,9 +885,14 @@ describe('remoteProtocol', () => {
     fadeOutStartedAt: null,
     bpm: 120,
     metronomePlaying: false,
+    metronomeVolume: 0.5,
     currentBeat: 0,
     timeSignature: '4/4',
-    beatAccents: [0],
+    beatAccents: [0, 2],
+    beatAccentLevels: [3, 1, 2, 1],
+    metronomeSubdivision: 1,
+    metronomePulseMode: 'auto',
+    metronomeGrouping: [2, 2],
     playbackProgress: 0,
     currentTime: 0,
     duration: 0
@@ -695,9 +921,22 @@ describe('remoteProtocol', () => {
   };
 
   describe('command serialize/parse', () => {
-    it('should serialize and parse a valid command', () => {
-      const serialized = serializeRemoteCommand(validCommand);
-      expect(parseRemoteCommand(serialized)).toEqual(validCommand);
+    it('should serialize and parse valid commands including Fase 3 metronome and track volume commands', () => {
+      const commands: RemoteCommand[] = [
+        validCommand,
+        { type: 'metronome.setBpm', bpm: 42 },
+        { type: 'metronome.setTimeSignature', timeSignature: '7/8', grouping: [2, 2, 3] },
+        { type: 'metronome.setBeatAccentLevels', beatAccentLevels: [3, 1, 2, 1] },
+        { type: 'metronome.setSubdivision', subdivision: 3 },
+        { type: 'metronome.setPulseMode', pulseMode: 'dotted' },
+        { type: 'metronome.setVolume', volume: 0.75 },
+        { type: 'track.setVolume', trackId: 'track-1', volume: 1.5 }
+      ];
+
+      for (const command of commands) {
+        const serialized = serializeRemoteCommand(command);
+        expect(parseRemoteCommand(serialized)).toEqual(command);
+      }
     });
 
     it('should return null for malformed JSON or invalid command payloads', () => {

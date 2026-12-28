@@ -1,4 +1,18 @@
-import type { RemoteCommand, RemoteCommandRequest, RemoteCommandResponse } from './remote.js';
+import {
+  isValidBeatAccentLevels,
+  isValidGrouping,
+  isValidMetronomeVolume,
+  isValidPulseMode,
+  isValidSubdivision,
+  isValidTimeSignature,
+  parseTimeSignature
+} from './metronome.js';
+import type {
+  RemoteCommand,
+  RemoteCommandRequest,
+  RemoteCommandResponse,
+  RemoteState
+} from './remote.js';
 import {
   isValidBeatAccents,
   isValidBpm,
@@ -11,12 +25,12 @@ import {
   isValidVolume
 } from './validation.js';
 
-import type { RemoteState } from './remote.js';
-
 export const isRemoteState = (state: unknown): state is RemoteState => {
   if (!isValidObject(state)) return false;
+  if (!isValidTimeSignature(state.timeSignature)) return false;
 
-  // TODO: refactor this ?
+  const parsedMeter = parseTimeSignature(state.timeSignature);
+
   return (
     Array.isArray(state.tracks) &&
     state.tracks.every(isValidTrack) &&
@@ -28,9 +42,13 @@ export const isRemoteState = (state: unknown): state is RemoteState => {
     (state.fadeOutStartedAt === null || isValidNumber(state.fadeOutStartedAt)) &&
     isValidBpm(state.bpm) &&
     typeof state.metronomePlaying === 'boolean' &&
+    isValidMetronomeVolume(state.metronomeVolume) &&
     Number.isInteger(state.currentBeat) &&
-    typeof state.timeSignature === 'string' &&
     isValidBeatAccents(state.beatAccents) &&
+    isValidBeatAccentLevels(state.beatAccentLevels, parsedMeter.numerator) &&
+    isValidSubdivision(state.metronomeSubdivision) &&
+    isValidPulseMode(state.metronomePulseMode) &&
+    isValidGrouping(state.metronomeGrouping, parsedMeter.numerator) &&
     isValidNumber(state.playbackProgress) &&
     isValidNumber(state.currentTime) &&
     isValidNumber(state.duration)
@@ -43,6 +61,34 @@ export const isRemoteCommand = (command: unknown): command is RemoteCommand => {
   switch (command.type) {
     case 'metronome.toggle':
       return true;
+
+    case 'metronome.setBpm':
+      return isValidBpm(command.bpm);
+
+    case 'metronome.setTimeSignature': {
+      if (!isValidTimeSignature(command.timeSignature)) {
+        return false;
+      }
+
+      if (command.grouping === undefined) {
+        return true;
+      }
+
+      const parsedMeter = parseTimeSignature(command.timeSignature);
+      return isValidGrouping(command.grouping, parsedMeter.numerator);
+    }
+
+    case 'metronome.setBeatAccentLevels':
+      return isValidBeatAccentLevels(command.beatAccentLevels);
+
+    case 'metronome.setSubdivision':
+      return isValidSubdivision(command.subdivision);
+
+    case 'metronome.setPulseMode':
+      return isValidPulseMode(command.pulseMode);
+
+    case 'metronome.setVolume':
+      return isValidMetronomeVolume(command.volume);
 
     case 'track.play':
       return isValidText(command.trackId);
@@ -61,9 +107,13 @@ export const isRemoteCommand = (command: unknown): command is RemoteCommand => {
         isValidText(changes.name) &&
         isValidColor(changes.color) &&
         isValidVolume(changes.volume) &&
-        isValidBpm(changes.bpm)
+        isValidBpm(changes.bpm) &&
+        (changes.timeSignature === undefined || isValidTimeSignature(changes.timeSignature))
       );
     }
+
+    case 'track.setVolume':
+      return isValidText(command.trackId) && isValidVolume(command.volume);
 
     case 'track.reorder':
       return (
