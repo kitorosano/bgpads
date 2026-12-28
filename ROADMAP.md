@@ -10,7 +10,6 @@ Registro vivo de funcionalidades implementadas, trabajo en progreso, deuda técn
 - [x] Monorepo configurado con `pnpm workspaces` (`desktop`, `remote`, `packages/shared`).
 - [x] Paquete `@bgpads/shared` con constantes, tipos y utilidades de validación centralizadas (`audio.ts`, `tonalPad.ts`, `validation.ts`).
 - [x] Tipos, validadores y serializadores del protocolo remoto (`RemoteState`, `RemoteCommand`, `RemoteCommandRequest`, `RemoteCommandResponse`).
-- [x] Suite de tests unitarios con Vitest en `@bgpads/shared` para validación base y protocolo remoto (`validation.test.ts`, `remoteValidation.test.ts`).
 
 ### Motor de audio y reproducción (Desktop)
 - [x] Motor de audio basado en Web Audio API (`AudioEngine.ts`) con caché de buffers (`AudioBufferCache.ts`) y precarga asíncrona por pista.
@@ -58,7 +57,10 @@ Registro vivo de funcionalidades implementadas, trabajo en progreso, deuda técn
 
 ---
 
-## En progreso / Próximo paso inmediato
+## Tareas pendientes por fases
+
+### Fase 1 — Protocolo y confiabilidad (P0 · Crítica)
+> Cierra el trabajo ya iniciado en Desktop y elimina el protocolo legacy.
 
 - [ ] Adaptar `@bgpads/remote` (`useRemoteConnection.ts`) al protocolo Request/Response:
   - Generar `requestId` único por comando.
@@ -69,23 +71,52 @@ Registro vivo de funcionalidades implementadas, trabajo en progreso, deuda técn
   - Feedback visual claro ante errores (`error.code` / `error.message`).
   - No cerrar `PadEditor` ni `TonalPadPicker` hasta recibir ACK exitoso.
 - [ ] Retirar la compatibilidad temporal con comandos legacy sin `requestId` (main, preload, renderer y `remoteControlServer.ts`) una vez migrado `@bgpads/remote`.
+- [ ] Agregar validador dedicado para `beatAccents` (`isValidBeatAccents`) y reutilizar `isValidObject` / `isValidText` en `isRemoteCommandResponse`.
 
 ---
 
-## Deuda técnica y calidad
+### Fase 2 — Conectividad y UX en vivo (P1 · Alta)
+> Mejora directa para usar BGPads Remote en escenario/ensayo.
 
-- [ ] Agregar tests unitarios en `@bgpads/shared` para `isRemoteCommandRequest`, `isRemoteCommandResponse` y helpers de `remoteProtocol.ts`.
-- [ ] Agregar validador dedicado para `beatAccents` (`isValidBeatAccents`) y reutilizar `isValidObject` / `isValidText` en `isRemoteCommandResponse`.
-- [ ] Agregar tests unitarios en `@bgpads/desktop` para `remoteCommandBridge.ts`, `remoteControlServer.ts` y `trackUtils.ts`.
-- [ ] Agregar tests unitarios en `@bgpads/remote` para `useRemoteConnection.ts` (solicitudes pendientes, timeouts y reconexión).
+- [ ] Rediseñar la sección de conexión remota en Desktop:
+  - Permitir elegir el dispositivo objetivo (**iOS** vs **Android**) para mostrar las opciones de conexión compatibles en cada plataforma.
+  - Permitir elegir el tipo de red (**Wi-Fi LAN** vs **Tailscale**) antes de exponer QR, IP o URL con puerto.
+- [ ] Mejorar la accesibilidad y tamaño del botón de metrónomo en `@bgpads/remote`: convertirlo en un botón redondo flotante que emerja desde la parte inferior al alcance del pulgar.
+- [ ] Rediseñar la UI del modal de edición de pad (`PadEditor`) en `@bgpads/remote` para mejorar legibilidad y uso táctil en móvil.
+
+---
+
+### Fase 3 — Motor musical del Metrónomo (P1 · Alta)
+> Corrección musical de fondo antes de exponer controles avanzados en Remote.
+
+- [ ] Investigar cómo gestionan los compases otros metrónomos de referencia y mejorar la lógica musical de BGPads según el compás ingresado (más allá de sumar beats o cambiar la velocidad):
+  - Diferenciar compases simples (`2/4`, `3/4`, `4/4`) y compuestos (`6/8`, `9/8`, `12/8`) con agrupación real de pulsos.
+  - Definir comportamiento correcto del BPM según figura/unidad de pulso y denominador del compás.
+  - Incorporar subdivisiones y jerarquía de acentos (fuerte, secundario, débil) acordes al compás.
+- [ ] Control de metrónomo (BPM, compás, acentos) y ajuste rápido de volumen en vivo desde Remote.
+
+---
+
+### Fase 4 — Rediseño UI/UX Desktop (P2 · Media)
+> Recupera la dirección visual de `design.md` y simplifica la navegación en una sola ventana.
+
+- [ ] Navegación integrada en la ventana principal: hacer que las opciones del menú (`Preferencias`, `Control Remoto`, `Ayuda` / `Acerca de`) reemplacen el contenido de la ventana principal en lugar de abrir ventanas auxiliares separadas.
+- [ ] Retomar e implementar el rediseño visual de Desktop postergado por el desarrollo de Remote (referencia `design.md`: tonal layering, regla no-line, superficies glass/gradiente, tipografía Space Grotesk + Inter, pads/sliders/botones estilo hardware y pulido visual general).
+- [ ] Mejorar la UX/UI del FAB (`AddPadFab`) para agregar un pad tonal o un archivo de audio.
+
+---
+
+### Fase 5 — Higiene y estabilización (P2 · Media)
+> Limpieza técnica y preparación para configuración productiva.
+
 - [ ] Restaurar `CONFIG_FILE_NAME` a `'bgpads-config.json'` con migración segura del formato de configuración.
 - [ ] Limpiar archivos residuales (`src/renderer/src/components/TonalPadPicker.tsx`, `preview_metronome.html`) y corregir rutas de imágenes en `README.md`.
 
 ---
 
-## Funcionalidades futuras
+### Fase 6 — Expansión y distribución (P3 · Baja)
+> Evolución posterior del producto, seguridad y empaquetado.
 
-- [ ] Control de metrónomo (BPM, compás, acentos) y ajuste rápido de volumen en vivo desde Remote.
 - [ ] Gestión de clientes conectados desde Desktop y seguridad/aprobación opcional en LAN (PIN o autorización).
 - [ ] PWA instalable completa en `@bgpads/remote` (manifest, iconos y app shell offline).
 - [ ] Soporte de formatos de audio adicionales (WAV, OGG, FLAC, M4A) y opción de loop por pad.
