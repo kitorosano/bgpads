@@ -2,6 +2,7 @@ import type { RemoteTrack, TonalPadKey } from '@bgpads/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import { ConnectionScreen } from './components/ConnectionScreen';
+import { MetronomeFab } from './components/MetronomeFab';
 import { PadEditor } from './components/PadEditor';
 import { PadGrid } from './components/PadGrid';
 import { PlaybackHeader } from './components/PlaybackHeader';
@@ -105,7 +106,7 @@ function App() {
       return {
         ok: false,
         code: 'DISCONNECTED',
-        message: 'Not connected to BGPads Desktop.'
+        message: t('errorDisconnected')
       };
     }
 
@@ -113,7 +114,7 @@ function App() {
       return {
         ok: false,
         code: 'TONAL_KEY_UNAVAILABLE',
-        message: 'Selected tonal key is no longer available.'
+        message: t('errorTonalKeyUnavailable')
       };
     }
 
@@ -144,8 +145,6 @@ function App() {
         beatAccents={remoteState.beatAccents}
         metronomeColor={metronomeColor}
         status={status}
-        sendCommand={sendCommand}
-        onCommandError={showCommandError}
         onToggleEditMode={handleToggleEditMode}
       />
 
@@ -177,6 +176,18 @@ function App() {
         onCommandError={showCommandError}
         onSelectTrack={setSelectedTrackId}
       />
+
+      {!isEditMode && (
+        <MetronomeFab
+          isPlaying={remoteState.metronomePlaying}
+          currentBeat={remoteState.currentBeat}
+          beatAccents={remoteState.beatAccents}
+          activeColor={metronomeColor}
+          disabled={status !== 'connected'}
+          sendCommand={sendCommand}
+          onCommandError={showCommandError}
+        />
+      )}
 
       {isEditMode && (
         <button

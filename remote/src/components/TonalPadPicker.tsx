@@ -1,8 +1,9 @@
 import { TONAL_PAD_KEYS, type TonalPadKey } from '@bgpads/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import type { RemoteCommandResult } from '../types';
 import { getCommandErrorMessage } from '../utils/commandErrors';
+import { triggerHapticFeedback } from '../utils/haptics';
 import './TonalPadPicker.css';
 
 interface Props {
@@ -21,6 +22,17 @@ export function TonalPadPicker({ availableKeys, disabled, onSelect, onClose }: P
 
   const isPending = pendingKey !== null;
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmittingRef.current) {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const handleClose = () => {
     if (isPending) return;
     onClose();
@@ -29,6 +41,7 @@ export function TonalPadPicker({ availableKeys, disabled, onSelect, onClose }: P
   const handleSelect = async (key: TonalPadKey) => {
     if (disabled || isSubmittingRef.current || !availableKeys.includes(key)) return;
 
+    triggerHapticFeedback();
     isSubmittingRef.current = true;
     setPendingKey(key);
     setErrorMessage(null);
@@ -53,6 +66,8 @@ export function TonalPadPicker({ availableKeys, disabled, onSelect, onClose }: P
         aria-busy={isPending}
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="tonal-picker__handle" aria-hidden="true" />
+
         <header className="tonal-picker__header">
           <h2 id="tonal-picker-title">{t('addTonalPad')}</h2>
           <button

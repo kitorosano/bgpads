@@ -27,7 +27,9 @@ export function MetronomeBeatIndicator({
         className={`metronome-beat metronome-beat--portrait ${
           isPlaying ? 'metronome-beat--playing' : ''
         } ${currentBeatIsAccented ? 'metronome-beat--accented' : ''}`}
-        style={{ '--metronome-color': activeColor ?? 'currentColor' } as CSSProperties}
+        style={
+          activeColor ? ({ '--metronome-color': activeColor } as CSSProperties) : undefined
+        }
         aria-hidden="true"
       >
         <span key={currentBeat} />
@@ -35,7 +37,9 @@ export function MetronomeBeatIndicator({
 
       <div
         className="metronome-beats metronome-beats--landscape"
-        style={{ '--metronome-color': activeColor ?? 'currentColor' } as CSSProperties}
+        style={
+          activeColor ? ({ '--metronome-color': activeColor } as CSSProperties) : undefined
+        }
         aria-hidden="true"
       >
         {beats.map((beat) => {

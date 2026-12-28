@@ -309,7 +309,10 @@ export const useRemoteConnection = () => {
   useEffect(() => {
     const pageHost = window.location.hostname;
 
-    const isLocalHost = pageHost.endsWith('.local') || /^(?:\d{1,3}\.){3}\d{1,3}$/.test(pageHost);
+    const isLocalHost =
+      pageHost.endsWith('.local') ||
+      pageHost.endsWith('.ts.net') ||
+      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(pageHost);
     if (!isLocalHost) return;
 
     connect(pageHost);

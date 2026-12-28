@@ -174,7 +174,9 @@ export function PadGrid({
 
   return (
     <section
-      className={`pad-grid pad-grid--${gridSize} ${isReordering ? 'pad-grid--reordering' : ''}`}
+      className={`pad-grid pad-grid--${gridSize} ${
+        !isEditMode ? 'pad-grid--with-fab' : ''
+      } ${isReordering ? 'pad-grid--reordering' : ''}`}
       data-track-count={trackCount}
       aria-busy={isReordering}
       style={

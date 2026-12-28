@@ -1,6 +1,10 @@
-const MetronomeIcon = () => {
+interface Props {
+  className?: string;
+}
+
+const MetronomeIcon = ({ className = 'metronome-icon' }: Props) => {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="playback-header__metronome-icon">
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
       <path
         d="M9 3h6l3 18H6L9 3Z"
         fill="none"

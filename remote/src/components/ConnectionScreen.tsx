@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import type { TranslationKey } from '../i18n';
 import type { ConnectionStatus } from '../types';
@@ -30,6 +30,12 @@ export function ConnectionScreen({ status, lastHost, connect, disconnect }: Prop
     disconnecting: 'statusDisconnecting'
   };
 
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (hasActiveConnection || !host.trim()) return;
+    connect(host);
+  };
+
   return (
     <main className="app app--connection">
       <section className="connection">
@@ -38,30 +44,43 @@ export function ConnectionScreen({ status, lastHost, connect, disconnect }: Prop
           <p>{t('appSubtitle')}</p>
         </header>
 
-        <div className="connection__status">
-          <span className="connection__status-indicator" />
+        <div className={`connection__status connection__status--${status}`} role="status">
+          <span className="connection__status-indicator" aria-hidden="true" />
           <span>{t(statusKey[status])}</span>
         </div>
 
-        <div className="connection__form">
+        <form className="connection__form" onSubmit={handleSubmit}>
           <input
             type="text"
+            className="connection__input"
             value={host}
             onChange={(event) => setHost(event.target.value)}
             disabled={hasActiveConnection}
             placeholder={t('desktopIpPlaceholder')}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
           />
 
           {hasActiveConnection ? (
-            <button onClick={disconnect} disabled={status === 'disconnecting'}>
+            <button
+              type="button"
+              className="connection__btn connection__btn--ghost"
+              onClick={disconnect}
+              disabled={status === 'disconnecting'}
+            >
               {status === 'disconnecting' ? t('disconnecting') : t('disconnect')}
             </button>
           ) : (
-            <button onClick={() => connect(host)} disabled={!host.trim()}>
+            <button
+              type="submit"
+              className="connection__btn connection__btn--primary"
+              disabled={!host.trim()}
+            >
               {t('connect')}
             </button>
           )}
-        </div>
+        </form>
       </section>
     </main>
   );

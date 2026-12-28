@@ -1,11 +1,7 @@
-import { useRef, useState } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import type { TranslationKey } from '../i18n';
-import type { ConnectionStatus, SendRemoteCommand } from '../types';
-import { getCommandErrorMessage } from '../utils/commandErrors';
-import { triggerHapticFeedback } from '../utils/haptics';
+import type { ConnectionStatus } from '../types';
 import { EditIcon } from './icons/EditIcon';
-import MetronomeIcon from './icons/MetronomeIcon';
 import { MetronomeBeatIndicator } from './MetronomeBeatIndicator';
 import './PlaybackHeader.css';
 
@@ -18,8 +14,6 @@ interface Props {
   beatAccents: number[];
   metronomeColor?: string;
   status: ConnectionStatus;
-  sendCommand: SendRemoteCommand;
-  onCommandError: (message: string) => void;
   onToggleEditMode: () => void;
 }
 
@@ -32,13 +26,9 @@ export function PlaybackHeader({
   beatAccents,
   metronomeColor,
   status,
-  sendCommand,
-  onCommandError,
   onToggleEditMode
 }: Props) {
   const { t } = useI18n();
-  const [isMetronomePending, setIsMetronomePending] = useState(false);
-  const isMetronomePendingRef = useRef(false);
 
   const statusKey: Record<ConnectionStatus, TranslationKey> = {
     disconnected: 'statusDisconnected',
@@ -46,23 +36,6 @@ export function PlaybackHeader({
     connected: 'statusConnected',
     reconnecting: 'statusReconnecting',
     disconnecting: 'statusDisconnecting'
-  };
-
-  const handleOnClick = async () => {
-    if (status !== 'connected' || isMetronomePendingRef.current) return;
-
-    triggerHapticFeedback();
-    isMetronomePendingRef.current = true;
-    setIsMetronomePending(true);
-
-    const result = await sendCommand({ type: 'metronome.toggle' });
-
-    isMetronomePendingRef.current = false;
-    setIsMetronomePending(false);
-
-    if (!result.ok) {
-      onCommandError(getCommandErrorMessage(result, t));
-    }
   };
 
   return (
@@ -96,20 +69,6 @@ export function PlaybackHeader({
           <strong>{bpm}</strong>
           <span>{t('bpm')}</span>
         </div>
-
-        <button
-          type="button"
-          className={`playback-header__metronome ${
-            metronomePlaying ? 'playback-header__metronome--active' : ''
-          } ${isMetronomePending ? 'playback-header__metronome--pending' : ''}`}
-          onClick={() => void handleOnClick()}
-          aria-label={metronomePlaying ? t('stopMetronome') : t('startMetronome')}
-          aria-pressed={metronomePlaying}
-          aria-busy={isMetronomePending}
-          disabled={status !== 'connected' || isMetronomePending}
-        >
-          <MetronomeIcon />
-        </button>
       </div>
 
       <button
