@@ -1,6 +1,6 @@
 import type { RemoteCommandRequest, RemoteCommandResponse, RemoteState } from '@bgpads/shared';
 import { ElectronAPI } from '@electron-toolkit/preload';
-import type { RemoteConnectionInfo, TonalPadBankValidation } from '../types';
+import type { RemoteConnectionOptions, TonalPadBankValidation } from '../types';
 
 declare global {
   interface Window {
@@ -20,8 +20,7 @@ declare global {
       validateTonalPadBank: (path: string) => Promise<TonalPadBankValidation>;
       resolveTonalPadPath: (directoryPath: string, key: string) => Promise<string>;
 
-      getRemoteConnectionInfo: () => Promise<RemoteConnectionInfo | null>;
-      getRemoteConnectionPayload: () => Promise<string | null>;
+      getRemoteConnectionOptions: () => Promise<RemoteConnectionOptions>;
 
       updateRemoteState: (state: RemoteState) => void;
 

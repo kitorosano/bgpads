@@ -1,7 +1,7 @@
 import type { RemoteCommandRequest, RemoteCommandResponse, RemoteState } from '@bgpads/shared';
 import { electronAPI } from '@electron-toolkit/preload';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { TonalPadBankValidation } from '../types';
+import type { RemoteConnectionOptions, TonalPadBankValidation } from '../types';
 
 const api = {
   loadConfig: (): Promise<unknown> => ipcRenderer.invoke('load-config'),
@@ -22,8 +22,8 @@ const api = {
   resolveTonalPadPath: (directoryPath: string, key: string): Promise<string> =>
     ipcRenderer.invoke('resolve-tonal-pad-path', directoryPath, key),
 
-  getRemoteConnectionInfo: () => ipcRenderer.invoke('get-remote-connection-info'),
-  getRemoteConnectionPayload: () => ipcRenderer.invoke('get-remote-connection-payload'),
+  getRemoteConnectionOptions: (): Promise<RemoteConnectionOptions> =>
+    ipcRenderer.invoke('get-remote-connection-options'),
 
   updateRemoteState: (state: RemoteState): void => {
     ipcRenderer.send('remote-state-update', state);

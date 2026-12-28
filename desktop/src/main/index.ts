@@ -17,7 +17,7 @@ import { translations } from '../i18n';
 import type { Language } from '../types';
 import { readConfig, setupPersistence, writeConfig } from './persistence';
 import { createRemoteCommandBridge } from './remoteCommandBridge';
-import { createRemoteConnectionPayload, getRemoteConnectionInfo } from './remoteConnection';
+import { getRemoteConnectionOptions } from './remoteConnection';
 import { createRemoteControlServer } from './remoteControlServer';
 import { resolveTonalPadPath, validateTonalPadBank } from './tonalPadBank';
 
@@ -374,14 +374,8 @@ app.whenReady().then(() => {
     return resolveTonalPadPath(directoryPath, key);
   });
 
-  ipcMain.handle('get-remote-connection-info', () => {
-    return getRemoteConnectionInfo();
-  });
-  ipcMain.handle('get-remote-connection-payload', () => {
-    const connectionInfo = getRemoteConnectionInfo();
-    if (!connectionInfo) return null;
-
-    return createRemoteConnectionPayload();
+  ipcMain.handle('get-remote-connection-options', () => {
+    return getRemoteConnectionOptions();
   });
 
   createWindow();

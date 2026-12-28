@@ -69,7 +69,48 @@ export const translations = {
     // AudioButton
     pad: 'PAD',
     ready: 'LISTO',
-    fading: 'FUNDIENDO...'
+    fading: 'FUNDIENDO...',
+
+    // Remote Connection
+    remoteTitle: 'Control Remoto',
+    remoteSubtitle: 'Conecta tu teléfono para controlar pads y metrónomo en vivo.',
+    remoteDeviceLabel: 'Dispositivo',
+    remoteDeviceIos: 'iOS',
+    remoteDeviceAndroid: 'Android',
+    remoteNetworkLabel: 'Red',
+    remoteNetworkWifi: 'Wi-Fi (LAN)',
+    remoteNetworkTailscale: 'Tailscale',
+    remoteStatusAvailable: 'Disponible',
+    remoteStatusUnavailable: 'No disponible',
+    remoteScanQr: 'Escanea el código QR con la cámara de tu teléfono o abre la dirección.',
+    remotePrimaryUrl: 'Dirección principal',
+    remoteSecondaryUrl: 'Dirección alternativa',
+    remoteCopyUrl: 'Copiar URL',
+    remoteCopy: 'Copiar',
+    remoteCopied: '¡Copiado!',
+    remoteRefresh: 'Actualizar red',
+    remoteRefreshing: 'Actualizando...',
+    remoteUseDirectIp: 'Usar IP directa',
+    remoteUseMdns: 'Usar .local',
+    remoteHintIosWifi:
+      'iOS resuelve direcciones .local de forma nativa en Safari. Si el router bloquea mDNS, usa la IP directa.',
+    remoteHintIosWifiFallback:
+      'Mostrando IPv4 directa como alternativa. Útil si el router bloquea tráfico mDNS (.local).',
+    remoteHintAndroidWifi:
+      'Los navegadores en Android suelen no resolver .local de forma fiable; se recomienda usar la IPv4 directa.',
+    remoteHintAndroidWifiFallback:
+      'Mostrando dirección .local opcional. Si no abre en Android, vuelve a la IP directa.',
+    remoteHintTailscale:
+      'Asegúrate de que tu teléfono también esté conectado a la misma tailnet de Tailscale.',
+    remoteWifiUnavailableTitle: 'Sin red Wi-Fi / LAN detectada',
+    remoteWifiUnavailableBody:
+      'Conecta este equipo a una red Wi-Fi o Ethernet local y pulsa "Actualizar red".',
+    remoteTailscaleUnavailableTitle: 'Tailscale no detectado en este equipo',
+    remoteTailscaleUnavailableBody:
+      'Inicia Tailscale y conéctate a tu tailnet en este equipo, luego pulsa "Actualizar red". Tu teléfono también debe estar en la misma tailnet.',
+    remoteLoadingNetwork: 'Detectando interfaces de red...',
+    remoteInterfaceLabel: 'Interfaz',
+    remotePortLabel: 'Puerto'
   },
   en: {
     loading: 'Loading configuration and tracks.',
@@ -141,6 +182,46 @@ export const translations = {
     // AudioButton
     pad: 'PAD',
     ready: 'READY',
-    fading: 'FADING...'
+    fading: 'FADING...',
+
+    // Remote Connection
+    remoteTitle: 'Remote Control',
+    remoteSubtitle: 'Connect your phone to control pads and metronome live.',
+    remoteDeviceLabel: 'Device',
+    remoteDeviceIos: 'iOS',
+    remoteDeviceAndroid: 'Android',
+    remoteNetworkLabel: 'Network',
+    remoteNetworkWifi: 'Wi-Fi (LAN)',
+    remoteNetworkTailscale: 'Tailscale',
+    remoteStatusAvailable: 'Available',
+    remoteStatusUnavailable: 'Unavailable',
+    remoteScanQr: 'Scan the QR code with your phone camera or open the URL directly.',
+    remotePrimaryUrl: 'Primary URL',
+    remoteSecondaryUrl: 'Fallback URL',
+    remoteCopyUrl: 'Copy URL',
+    remoteCopy: 'Copy',
+    remoteCopied: 'Copied!',
+    remoteRefresh: 'Refresh network',
+    remoteRefreshing: 'Refreshing...',
+    remoteUseDirectIp: 'Use direct IP',
+    remoteUseMdns: 'Use .local',
+    remoteHintIosWifi:
+      'iOS resolves .local addresses natively in Safari. If the router blocks mDNS, use the direct IP.',
+    remoteHintIosWifiFallback:
+      'Showing direct IPv4 as fallback. Useful if the router blocks mDNS (.local) traffic.',
+    remoteHintAndroidWifi:
+      'Android browsers often do not resolve .local reliably; direct IPv4 is recommended.',
+    remoteHintAndroidWifiFallback:
+      'Showing optional .local address. If Android fails to load it, switch back to direct IP.',
+    remoteHintTailscale: 'Make sure your phone is also connected to the same Tailscale tailnet.',
+    remoteWifiUnavailableTitle: 'No Wi-Fi / LAN connection detected',
+    remoteWifiUnavailableBody:
+      'Connect this computer to a local Wi-Fi or Ethernet network and click "Refresh network".',
+    remoteTailscaleUnavailableTitle: 'Tailscale not detected on this computer',
+    remoteTailscaleUnavailableBody:
+      'Start Tailscale and connect to your tailnet on this computer, then click "Refresh network". Your phone must also be connected to the same tailnet.',
+    remoteLoadingNetwork: 'Detecting network interfaces...',
+    remoteInterfaceLabel: 'Interface',
+    remotePortLabel: 'Port'
   }
 };
