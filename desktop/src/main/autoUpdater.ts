@@ -40,9 +40,27 @@ const runUpdateCheck = async (manual: boolean): Promise<void> => {
   isManualCheck = manual;
 
   try {
-    await autoUpdater.checkForUpdates();
+    const result = await autoUpdater.checkForUpdates();
+
+    if (!result) {
+      const wasManual = isManualCheck;
+      isManualCheck = false;
+
+      if (wasManual) {
+        try {
+          await showUpdateDialog({
+            type: 'info',
+            title: 'Automatic Updates Unavailable',
+            message: 'Automatic updates are not available for this installation.',
+            detail: 'Please check the BGPads GitHub Releases page to download newer versions.',
+            buttons: ['OK']
+          });
+        } catch (dialogError) {
+          console.error('[AutoUpdater] Failed to display updater-disabled dialog:', dialogError);
+        }
+      }
+    }
   } catch (error) {
-    isCheckingForUpdates = false;
     const message = error instanceof Error ? error.message : String(error);
     console.error('[AutoUpdater] Failed to check for updates:', message);
 
@@ -60,6 +78,8 @@ const runUpdateCheck = async (manual: boolean): Promise<void> => {
         console.error('[AutoUpdater] Failed to display update error dialog:', dialogError);
       }
     }
+  } finally {
+    isCheckingForUpdates = false;
   }
 };
 
