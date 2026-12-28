@@ -8,6 +8,9 @@ interface UseAudioPlayerOptions {
   tonalPadBankPath?: string;
 }
 
+export type AudioPlayResult =
+  { ok: true; status: 'played' | 'stopped' | 'superseded' } | { ok: false; error: unknown };
+
 export const useAudioPlayer = ({
   tracksOutputDeviceId,
   tonalPadBankPath
@@ -176,30 +179,30 @@ export const useAudioPlayer = ({
   }, [fadeOutDuration, stopProgressTracking]);
 
   const play = useCallback(
-    async (track: AudioTrack) => {
+    async (track: AudioTrack): Promise<AudioPlayResult> => {
       const previousTrackId = isPlayingRef.current;
 
-      stopProgressTracking();
-
-      const resolved = await resolveAudioSource(track.source, {
-        tonalPadBankPath
-      });
-
-      if (isPlayingRef.current === track.id && playingAudioKeyRef.current === resolved.key) {
-        stop();
-        return;
-      }
-
-      const isCached = audioEngine.hasCached(resolved.key);
-      if (!isCached) {
-        setLoadingTrackIds((previous) => {
-          const next = new Set(previous);
-          next.add(track.id);
-          return next;
-        });
-      }
-
       try {
+        const resolved = await resolveAudioSource(track.source, {
+          tonalPadBankPath
+        });
+
+        if (isPlayingRef.current === track.id && playingAudioKeyRef.current === resolved.key) {
+          stop();
+          return { ok: true, status: 'stopped' };
+        }
+
+        stopProgressTracking();
+
+        const isCached = audioEngine.hasCached(resolved.key);
+        if (!isCached) {
+          setLoadingTrackIds((previous) => {
+            const next = new Set(previous);
+            next.add(track.id);
+            return next;
+          });
+        }
+
         const buffer = await audioEngine.play(resolved.key, resolved.path, {
           volume: track.volume,
           fadeOutDuration
@@ -215,7 +218,7 @@ export const useAudioPlayer = ({
             return next;
           });
 
-          return;
+          return { ok: true, status: 'superseded' };
         }
 
         // Preserve the current UI indication while the previous pad fades out.
@@ -250,6 +253,8 @@ export const useAudioPlayer = ({
         playingAudioKeyRef.current = resolved.key;
 
         startProgressTracking(buffer.duration);
+
+        return { ok: true, status: 'played' };
       } catch (error) {
         console.error('Error playing audio:', error);
 
@@ -262,6 +267,8 @@ export const useAudioPlayer = ({
           next.delete(track.id);
           return next;
         });
+
+        return { ok: false, error };
       }
     },
     [fadeOutDuration, startProgressTracking, stop, stopProgressTracking, tonalPadBankPath]

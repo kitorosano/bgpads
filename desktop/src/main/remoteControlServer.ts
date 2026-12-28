@@ -1,9 +1,13 @@
 import {
   parseRemoteCommand,
+  parseRemoteCommandRequest,
   REMOTE_CONTROL_PORT,
-  RemoteCommand,
-  RemoteState,
-  serializeRemoteState
+  serializeRemoteCommandResponse,
+  serializeRemoteState,
+  type RemoteCommand,
+  type RemoteCommandRequest,
+  type RemoteCommandResponse,
+  type RemoteState
 } from '@bgpads/shared';
 import { app } from 'electron';
 import { createReadStream, existsSync, statSync } from 'fs';
@@ -13,6 +17,7 @@ import { WebSocketServer } from 'ws';
 
 interface Props {
   onCommand: (command: RemoteCommand) => void;
+  onCommandRequest?: (request: RemoteCommandRequest) => Promise<RemoteCommandResponse>;
 }
 
 const getRemoteDistPath = (): string => {
@@ -32,7 +37,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.ico': 'image/x-icon'
 };
 
-export const createRemoteControlServer = ({ onCommand }: Props) => {
+export const createRemoteControlServer = ({ onCommand, onCommandRequest }: Props) => {
   const remoteDistPath = getRemoteDistPath();
 
   const httpServer = createServer((request, response) => {
@@ -70,7 +75,9 @@ export const createRemoteControlServer = ({ onCommand }: Props) => {
   });
 
   httpServer.listen(REMOTE_CONTROL_PORT);
+
   let currentState: RemoteState | null = null;
+  let lastSerializedState: string | null = null;
 
   server.on('connection', (socket) => {
     console.log('[RemoteControl] Client connected');
@@ -79,8 +86,58 @@ export const createRemoteControlServer = ({ onCommand }: Props) => {
       socket.send(serializeRemoteState(currentState));
     }
 
-    socket.on('message', (data) => {
-      const command = parseRemoteCommand(data.toString());
+    socket.on('message', async (data) => {
+      const message = data.toString();
+
+      const request = parseRemoteCommandRequest(message);
+
+      if (request) {
+        let response: RemoteCommandResponse;
+
+        if (!onCommandRequest) {
+          response = {
+            type: 'command.response',
+            requestId: request.requestId,
+            success: false,
+            error: {
+              code: 'NOT_IMPLEMENTED',
+              message: 'Command acknowledgments are not available yet'
+            }
+          };
+        } else {
+          try {
+            response = await onCommandRequest(request);
+          } catch (error) {
+            console.error('[RemoteControl] Command failed:', error);
+
+            response = {
+              type: 'command.response',
+              requestId: request.requestId,
+              success: false,
+              error: {
+                code: 'COMMAND_FAILED',
+                message: 'Failed to execute remote command'
+              }
+            };
+          }
+        }
+
+        // La respuesta debe corresponder a esta solicitud.
+        if (response.requestId !== request.requestId) {
+          console.error('[RemoteControl] Mismatched response ID');
+          return;
+        }
+
+        // Respondemos únicamente al cliente que envió el comando.
+        if (socket.readyState === socket.OPEN) {
+          socket.send(serializeRemoteCommandResponse(response));
+        }
+
+        return;
+      }
+
+      // Compatibilidad temporal con comandos anteriores.
+      const command = parseRemoteCommand(message);
 
       if (!command) {
         console.warn('[RemoteControl] Invalid command received');
@@ -104,9 +161,11 @@ export const createRemoteControlServer = ({ onCommand }: Props) => {
   });
 
   const updateState = (state: RemoteState) => {
-    currentState = state;
+    const message = serializeRemoteState(state);
+    if (message === lastSerializedState) return;
 
-    const message = serializeRemoteState(currentState);
+    currentState = state;
+    lastSerializedState = message;
 
     server.clients.forEach((client) => {
       if (client.readyState === client.OPEN) {
