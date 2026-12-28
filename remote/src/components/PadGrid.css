@@ -94,6 +94,15 @@
   opacity: 0.55;
 }
 
+.pad--pending {
+  opacity: 0.8;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45) inset;
+}
+
+.pad-grid--reordering {
+  opacity: 0.75;
+}
+
 .pad-grid:not(.pad-grid--dense) {
   grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr));
   grid-template-rows: repeat(var(--grid-rows), minmax(0, 1fr));
@@ -182,6 +191,11 @@
 
 .pad__drag-handle:active {
   cursor: grabbing;
+}
+
+.pad__drag-handle--disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .pad--dragging {

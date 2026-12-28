@@ -44,10 +44,32 @@
   cursor: pointer;
 }
 
+.tonal-picker__close:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .tonal-picker__empty {
-  margin-bottom: 1rem;
+  margin: 0 0 1rem;
   font-size: 0.85rem;
   color: #fbbf24;
+}
+
+.tonal-picker__error {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 0.5rem;
+  background: rgba(220, 38, 38, 0.14);
+  color: #fecaca;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.tonal-picker__status {
+  margin: 0 0 0.85rem;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .tonal-picker__grid {
@@ -58,6 +80,9 @@
 
 .tonal-picker__key {
   min-height: 3.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 0.65rem;
   background: rgba(255, 255, 255, 0.08);
@@ -76,6 +101,28 @@
   cursor: not-allowed;
 }
 
+.tonal-picker__key--pending,
+.tonal-picker__key--pending:disabled {
+  opacity: 1;
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.tonal-picker__spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: tonal-picker-spin 700ms linear infinite;
+}
+
+@keyframes tonal-picker-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (orientation: landscape) {
   .tonal-picker__overlay {
     justify-content: flex-end;
@@ -88,5 +135,11 @@
     border-radius: 1.25rem 0 0 1.25rem;
     padding-top: max(1.25rem, env(safe-area-inset-top));
     padding-right: max(1.25rem, env(safe-area-inset-right));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tonal-picker__spinner {
+    animation: none;
   }
 }

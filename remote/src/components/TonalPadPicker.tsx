@@ -1,54 +1,108 @@
 import { TONAL_PAD_KEYS, type TonalPadKey } from '@bgpads/shared';
+import { useRef, useState } from 'react';
+import { useI18n } from '../hooks/useI18n';
+import type { RemoteCommandResult } from '../types';
+import { getCommandErrorMessage } from '../utils/commandErrors';
 import './TonalPadPicker.css';
 
 interface Props {
   availableKeys: TonalPadKey[];
   disabled: boolean;
-  onSelect: (key: TonalPadKey) => void;
+  onSelect: (key: TonalPadKey) => Promise<RemoteCommandResult>;
   onClose: () => void;
 }
 
 export function TonalPadPicker({ availableKeys, disabled, onSelect, onClose }: Props) {
+  const { t } = useI18n();
+
+  const [pendingKey, setPendingKey] = useState<TonalPadKey | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const isSubmittingRef = useRef(false);
+
+  const isPending = pendingKey !== null;
+
+  const handleClose = () => {
+    if (isPending) return;
+    onClose();
+  };
+
+  const handleSelect = async (key: TonalPadKey) => {
+    if (disabled || isSubmittingRef.current || !availableKeys.includes(key)) return;
+
+    isSubmittingRef.current = true;
+    setPendingKey(key);
+    setErrorMessage(null);
+
+    const result = await onSelect(key);
+
+    isSubmittingRef.current = false;
+
+    if (!result.ok) {
+      setPendingKey(null);
+      setErrorMessage(getCommandErrorMessage(result, t));
+    }
+  };
+
   return (
-    <div className="tonal-picker__overlay" onClick={onClose}>
+    <div className="tonal-picker__overlay" onClick={handleClose}>
       <section
         className="tonal-picker"
         role="dialog"
         aria-modal="true"
         aria-labelledby="tonal-picker-title"
+        aria-busy={isPending}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="tonal-picker__header">
-          <h2 id="tonal-picker-title">Agregar pad tonal</h2>
+          <h2 id="tonal-picker-title">{t('addTonalPad')}</h2>
           <button
             type="button"
             className="tonal-picker__close"
-            onClick={onClose}
-            aria-label="Cerrar"
+            onClick={handleClose}
+            disabled={isPending}
+            aria-label={t('close')}
           >
             ×
           </button>
         </header>
 
         {availableKeys.length === 0 && (
-          <p className="tonal-picker__empty">
-            No hay tonalidades disponibles. Configurá un banco de pads tonales en BGPads Desktop.
+          <p className="tonal-picker__empty">{t('noAvailableTonalKeys')}</p>
+        )}
+
+        {errorMessage && (
+          <p className="tonal-picker__error" role="alert">
+            {errorMessage}
+          </p>
+        )}
+
+        {isPending && (
+          <p className="tonal-picker__status" role="status">
+            {t('addingTonalPad')}
           </p>
         )}
 
         <div className="tonal-picker__grid">
           {TONAL_PAD_KEYS.map((key) => {
             const isAvailable = availableKeys.includes(key);
+            const isKeyPending = pendingKey === key;
 
             return (
               <button
                 key={key}
                 type="button"
-                className="tonal-picker__key"
-                disabled={disabled || !isAvailable}
-                onClick={() => onSelect(key)}
+                className={`tonal-picker__key ${
+                  isKeyPending ? 'tonal-picker__key--pending' : ''
+                }`}
+                disabled={disabled || isPending || !isAvailable}
+                aria-busy={isKeyPending}
+                onClick={() => void handleSelect(key)}
               >
-                {key}
+                {isKeyPending ? (
+                  <span className="tonal-picker__spinner" aria-hidden="true" />
+                ) : (
+                  key
+                )}
               </button>
             );
           })}

@@ -1,7 +1,8 @@
-import type { RemoteCommand } from '@bgpads/shared';
+import { useRef, useState } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import type { TranslationKey } from '../i18n';
-import type { ConnectionStatus } from '../types';
+import type { ConnectionStatus, SendRemoteCommand } from '../types';
+import { getCommandErrorMessage } from '../utils/commandErrors';
 import { triggerHapticFeedback } from '../utils/haptics';
 import { EditIcon } from './icons/EditIcon';
 import MetronomeIcon from './icons/MetronomeIcon';
@@ -17,7 +18,8 @@ interface Props {
   beatAccents: number[];
   metronomeColor?: string;
   status: ConnectionStatus;
-  sendCommand: (command: RemoteCommand) => boolean;
+  sendCommand: SendRemoteCommand;
+  onCommandError: (message: string) => void;
   onToggleEditMode: () => void;
 }
 
@@ -31,9 +33,12 @@ export function PlaybackHeader({
   metronomeColor,
   status,
   sendCommand,
+  onCommandError,
   onToggleEditMode
 }: Props) {
   const { t } = useI18n();
+  const [isMetronomePending, setIsMetronomePending] = useState(false);
+  const isMetronomePendingRef = useRef(false);
 
   const statusKey: Record<ConnectionStatus, TranslationKey> = {
     disconnected: 'statusDisconnected',
@@ -43,9 +48,21 @@ export function PlaybackHeader({
     disconnecting: 'statusDisconnecting'
   };
 
-  const handleOnClick = () => {
-    const sent = sendCommand({ type: 'metronome.toggle' });
-    if (sent) triggerHapticFeedback();
+  const handleOnClick = async () => {
+    if (status !== 'connected' || isMetronomePendingRef.current) return;
+
+    triggerHapticFeedback();
+    isMetronomePendingRef.current = true;
+    setIsMetronomePending(true);
+
+    const result = await sendCommand({ type: 'metronome.toggle' });
+
+    isMetronomePendingRef.current = false;
+    setIsMetronomePending(false);
+
+    if (!result.ok) {
+      onCommandError(getCommandErrorMessage(result, t));
+    }
   };
 
   return (
@@ -84,11 +101,12 @@ export function PlaybackHeader({
           type="button"
           className={`playback-header__metronome ${
             metronomePlaying ? 'playback-header__metronome--active' : ''
-          }`}
-          onClick={handleOnClick}
+          } ${isMetronomePending ? 'playback-header__metronome--pending' : ''}`}
+          onClick={() => void handleOnClick()}
           aria-label={metronomePlaying ? t('stopMetronome') : t('startMetronome')}
           aria-pressed={metronomePlaying}
-          disabled={status !== 'connected'}
+          aria-busy={isMetronomePending}
+          disabled={status !== 'connected' || isMetronomePending}
         >
           <MetronomeIcon />
         </button>
@@ -99,8 +117,8 @@ export function PlaybackHeader({
         className={`playback-header__edit ${isEditMode ? 'playback-header__edit--active' : ''}`}
         onClick={onToggleEditMode}
         disabled={status !== 'connected' && !isEditMode}
-        aria-label={isEditMode ? 'Finalizar edición' : 'Editar pads'}
-        title={isEditMode ? 'Finalizar edición' : 'Editar pads'}
+        aria-label={isEditMode ? t('finishEditing') : t('editPads')}
+        title={isEditMode ? t('finishEditing') : t('editPads')}
         aria-pressed={isEditMode}
       >
         <EditIcon />

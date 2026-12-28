@@ -1,0 +1,35 @@
+import type { TranslationKey } from '../i18n';
+
+const ERROR_CODE_TO_TRANSLATION: Record<string, TranslationKey> = {
+  DISCONNECTED: 'errorDisconnected',
+  CONNECTION_CLOSED: 'errorConnectionClosed',
+  COMMAND_TIMEOUT: 'errorCommandTimeout',
+  SEND_FAILED: 'errorSendFailed',
+  DESKTOP_NOT_READY: 'errorDesktopNotReady',
+  INVALID_COMMAND: 'errorInvalidCommand',
+  DUPLICATE_REQUEST_ID: 'errorDuplicateRequest',
+  TRACK_NOT_FOUND: 'errorTrackNotFound',
+  PLAYBACK_FAILED: 'errorPlaybackFailed',
+  PLAYBACK_SUPERSEDED: 'errorPlaybackSuperseded',
+  INVALID_TRACK_CHANGES: 'errorInvalidTrackChanges',
+  INVALID_REORDER: 'errorInvalidReorder',
+  TRACK_ACTIVE: 'errorTrackActive',
+  TONAL_BANK_NOT_CONFIGURED: 'errorTonalBankNotConfigured',
+  TONAL_BANK_CHANGED: 'errorTonalBankChanged',
+  TONAL_KEY_UNAVAILABLE: 'errorTonalKeyUnavailable',
+  TONAL_BANK_VALIDATION_FAILED: 'errorTonalBankValidationFailed',
+  COMMAND_FAILED: 'errorCommandFailed'
+};
+
+export function getCommandErrorMessage(
+  error: { code: string; message: string },
+  t: (key: TranslationKey) => string
+): string {
+  const translationKey = ERROR_CODE_TO_TRANSLATION[error.code];
+  if (translationKey) {
+    return t(translationKey);
+  }
+
+  const trimmedMessage = error.message.trim();
+  return trimmedMessage.length > 0 ? trimmedMessage : t('errorUnknown');
+}

@@ -1,22 +1,32 @@
 import {
+  parseRemoteCommandResponse,
   parseRemoteState,
   REMOTE_CONTROL_PORT,
-  serializeRemoteCommand,
+  serializeRemoteCommandRequest,
   type RemoteCommand,
+  type RemoteCommandRequest,
   type RemoteState
 } from '@bgpads/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  COMMAND_TIMEOUT_MS,
   CONNECTION_TIMEOUT_MS,
   LAST_HOST_STORAGE_KEY,
   RECONNECT_BACKOFF_MULTIPLIER,
   RECONNECT_INITIAL_DELAY_MS,
   RECONNECT_MAX_DELAY_MS
 } from '../constants';
-import type { ConnectionStatus } from '../types';
+import type { ConnectionStatus, RemoteCommandResult, SendRemoteCommand } from '../types';
+import { createRequestId } from '../utils/requestId';
+
+interface PendingCommand {
+  timeoutId: number;
+  resolve: (result: RemoteCommandResult) => void;
+}
 
 export const useRemoteConnection = () => {
   const socketRef = useRef<WebSocket | null>(null);
+  const pendingCommandsRef = useRef<Map<string, PendingCommand>>(new Map());
 
   const hostRef = useRef<string | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
@@ -56,22 +66,41 @@ export const useRemoteConnection = () => {
     }
   }, []);
 
-  const closeCurrentSocket = useCallback(() => {
-    clearConnectionTimeout();
+  const settleAllPendingCommands = useCallback((code: string, message: string) => {
+    const pending = pendingCommandsRef.current;
+    if (pending.size === 0) return;
 
-    const socket = socketRef.current;
-    socketRef.current = null;
-    if (!socket) return;
+    const entries = Array.from(pending.values());
+    pending.clear();
 
-    socket.onopen = null;
-    socket.onmessage = null;
-    socket.onerror = null;
-    socket.onclose = null;
-
-    if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) {
-      socket.close();
+    for (const entry of entries) {
+      window.clearTimeout(entry.timeoutId);
+      entry.resolve({ ok: false, code, message });
     }
-  }, [clearConnectionTimeout]);
+  }, []);
+
+  const closeCurrentSocket = useCallback(
+    (code = 'CONNECTION_CLOSED', message = 'Connection to desktop was closed.') => {
+      clearConnectionTimeout();
+      settleAllPendingCommands(code, message);
+
+      const socket = socketRef.current;
+      socketRef.current = null;
+      if (!socket) return;
+
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onerror = null;
+      socket.onclose = null;
+
+      if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      }
+    },
+    [clearConnectionTimeout, settleAllPendingCommands]
+  );
+
+  const openConnectionRef = useRef<(host: string, reconnecting?: boolean) => void>(() => {});
 
   const openConnection = useCallback(
     (host: string, reconnecting = false) => {
@@ -115,10 +144,30 @@ export const useRemoteConnection = () => {
           return;
         }
 
+        const commandResponse = parseRemoteCommandResponse(event.data);
+        if (commandResponse) {
+          const pending = pendingCommandsRef.current.get(commandResponse.requestId);
+          if (!pending) return;
+
+          pendingCommandsRef.current.delete(commandResponse.requestId);
+          window.clearTimeout(pending.timeoutId);
+
+          if (commandResponse.success) {
+            pending.resolve({ ok: true });
+          } else {
+            pending.resolve({
+              ok: false,
+              code: commandResponse.error.code,
+              message: commandResponse.error.message
+            });
+          }
+          return;
+        }
+
         const state = parseRemoteState(event.data);
 
         if (!state) {
-          console.warn('[Remote] Invalid state received');
+          console.warn('[Remote] Invalid message received');
           return;
         }
 
@@ -128,6 +177,7 @@ export const useRemoteConnection = () => {
       socket.onerror = () => {
         if (socketRef.current !== socket) return;
 
+        settleAllPendingCommands('CONNECTION_CLOSED', 'Connection error occurred.');
         // onclose handles reconnection.
       };
 
@@ -136,6 +186,7 @@ export const useRemoteConnection = () => {
 
         clearConnectionTimeout();
         socketRef.current = null;
+        settleAllPendingCommands('CONNECTION_CLOSED', 'Connection to desktop was closed.');
 
         setStatus('reconnecting');
 
@@ -151,12 +202,16 @@ export const useRemoteConnection = () => {
           const currentHost = hostRef.current;
           if (!currentHost) return;
 
-          openConnection(currentHost, true);
+          openConnectionRef.current(currentHost, true);
         }, delay);
       };
     },
-    [clearReconnectTimer, clearConnectionTimeout]
+    [clearReconnectTimer, clearConnectionTimeout, getReconnectDelay, settleAllPendingCommands]
   );
+
+  useEffect(() => {
+    openConnectionRef.current = openConnection;
+  }, [openConnection]);
 
   const connect = useCallback(
     (host: string) => {
@@ -175,7 +230,7 @@ export const useRemoteConnection = () => {
       if (isSameHost && hasActiveConnection) return;
 
       clearReconnectTimer();
-      closeCurrentSocket();
+      closeCurrentSocket('CONNECTION_CLOSED', 'Reconnecting to another host.');
 
       reconnectAttemptRef.current = 0;
 
@@ -195,7 +250,7 @@ export const useRemoteConnection = () => {
     hostRef.current = null;
 
     // Cerramos la conexión sin esperar eventos posteriores.
-    closeCurrentSocket();
+    closeCurrentSocket('DISCONNECTED', 'Disconnected from BGPads Desktop.');
 
     // Reiniciamos el contador de intentos de reconexión.
     reconnectAttemptRef.current = 0;
@@ -205,12 +260,50 @@ export const useRemoteConnection = () => {
     setStatus('disconnected');
   }, [clearReconnectTimer, closeCurrentSocket]);
 
-  const sendCommand = useCallback((command: RemoteCommand) => {
+  const sendCommand: SendRemoteCommand = useCallback((command: RemoteCommand) => {
     const socket = socketRef.current;
-    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      return Promise.resolve({
+        ok: false,
+        code: 'DISCONNECTED',
+        message: 'Not connected to BGPads Desktop.'
+      });
+    }
 
-    socket.send(serializeRemoteCommand(command));
-    return true;
+    const requestId = createRequestId();
+    const request: RemoteCommandRequest = {
+      type: 'command.request',
+      requestId,
+      command
+    };
+
+    return new Promise<RemoteCommandResult>((resolve) => {
+      const timeoutId = window.setTimeout(() => {
+        const pending = pendingCommandsRef.current.get(requestId);
+        if (!pending) return;
+
+        pendingCommandsRef.current.delete(requestId);
+        pending.resolve({
+          ok: false,
+          code: 'COMMAND_TIMEOUT',
+          message: 'BGPads Desktop did not respond in time.'
+        });
+      }, COMMAND_TIMEOUT_MS);
+
+      pendingCommandsRef.current.set(requestId, { timeoutId, resolve });
+
+      try {
+        socket.send(serializeRemoteCommandRequest(request));
+      } catch (error) {
+        pendingCommandsRef.current.delete(requestId);
+        window.clearTimeout(timeoutId);
+        resolve({
+          ok: false,
+          code: 'SEND_FAILED',
+          message: error instanceof Error ? error.message : 'Failed to send command.'
+        });
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -227,7 +320,7 @@ export const useRemoteConnection = () => {
       hostRef.current = null;
       reconnectAttemptRef.current = 0;
       clearReconnectTimer();
-      closeCurrentSocket();
+      closeCurrentSocket('CONNECTION_CLOSED', 'Remote session closed.');
     };
   }, [clearReconnectTimer, closeCurrentSocket]);
 
