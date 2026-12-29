@@ -3,6 +3,7 @@ minimumReleaseAge: 4320 # 3 days
 packages:
   - 'desktop'
   - 'remote'
+  - 'relay'
   - 'packages/*'
 
 onlyBuiltDependencies:
