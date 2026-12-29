@@ -1,10 +1,15 @@
-import type { RemoteCommand } from '@bgpads/shared';
+import {
+  parseTimeSignature,
+  resolveBpmUnit,
+  type BeatAccentLevel,
+  type MetronomePulseMode,
+  type MetronomeSubdivision
+} from '@bgpads/shared';
 import { useI18n } from '../hooks/useI18n';
 import type { TranslationKey } from '../i18n';
 import type { ConnectionStatus } from '../types';
 import { triggerHapticFeedback } from '../utils/haptics';
 import { EditIcon } from './icons/EditIcon';
-import MetronomeIcon from './icons/MetronomeIcon';
 import { MetronomeBeatIndicator } from './MetronomeBeatIndicator';
 import './PlaybackHeader.css';
 
@@ -15,10 +20,14 @@ interface Props {
   currentBeat: number;
   timeSignature: string;
   beatAccents: number[];
+  beatAccentLevels: BeatAccentLevel[];
+  metronomeGrouping: number[];
+  metronomeSubdivision: MetronomeSubdivision;
+  metronomePulseMode: MetronomePulseMode;
   metronomeColor?: string;
   status: ConnectionStatus;
-  sendCommand: (command: RemoteCommand) => boolean;
   onToggleEditMode: () => void;
+  onOpenMetronomeSheet: () => void;
 }
 
 export function PlaybackHeader({
@@ -28,10 +37,14 @@ export function PlaybackHeader({
   currentBeat,
   timeSignature,
   beatAccents,
+  beatAccentLevels,
+  metronomeGrouping,
+  metronomeSubdivision,
+  metronomePulseMode,
   metronomeColor,
   status,
-  sendCommand,
-  onToggleEditMode
+  onToggleEditMode,
+  onOpenMetronomeSheet
 }: Props) {
   const { t } = useI18n();
 
@@ -43,9 +56,15 @@ export function PlaybackHeader({
     disconnecting: 'statusDisconnecting'
   };
 
-  const handleOnClick = () => {
-    const sent = sendCommand({ type: 'metronome.toggle' });
-    if (sent) triggerHapticFeedback();
+  const parsedMeter = parseTimeSignature(timeSignature);
+  const resolvedBpmUnit = resolveBpmUnit(parsedMeter.meterType, metronomePulseMode);
+  const showDottedBadge = resolvedBpmUnit === 'dotted';
+  const showSubdivisionBadge = metronomeSubdivision > 1;
+
+  const handleOpenMetronomeSheet = () => {
+    if (isEditMode) return;
+    triggerHapticFeedback();
+    onOpenMetronomeSheet();
   };
 
   return (
@@ -66,41 +85,54 @@ export function PlaybackHeader({
         )}
       </div>
 
-      <div className="playback-header__tempo">
+      <button
+        type="button"
+        className="playback-header__tempo"
+        onClick={handleOpenMetronomeSheet}
+        disabled={isEditMode}
+        aria-label={t('openMetronomeControls')}
+        aria-haspopup="dialog"
+      >
         <MetronomeBeatIndicator
           isPlaying={metronomePlaying}
           currentBeat={currentBeat}
-          timeSignature={timeSignature}
+          timeSignature={parsedMeter.timeSignature}
           beatAccents={beatAccents}
+          beatAccentLevels={beatAccentLevels}
+          metronomeGrouping={metronomeGrouping}
           activeColor={metronomeColor}
         />
 
-        <div className="playback-header__bpm">
-          <strong>{bpm}</strong>
-          <span>{t('bpm')}</span>
-        </div>
+        <div className="playback-header__meta">
+          <div className="playback-header__bpm">
+            <strong>{bpm}</strong>
+            <span>{t('bpm')}</span>
+          </div>
 
-        <button
-          type="button"
-          className={`playback-header__metronome ${
-            metronomePlaying ? 'playback-header__metronome--active' : ''
-          }`}
-          onClick={handleOnClick}
-          aria-label={metronomePlaying ? t('stopMetronome') : t('startMetronome')}
-          aria-pressed={metronomePlaying}
-          disabled={status !== 'connected'}
-        >
-          <MetronomeIcon />
-        </button>
-      </div>
+          <span className="playback-header__pill playback-header__pill--meter">
+            {parsedMeter.timeSignature}
+            {showDottedBadge && (
+              <span className="playback-header__dotted" aria-hidden="true">
+                · ♩.
+              </span>
+            )}
+          </span>
+
+          {showSubdivisionBadge && (
+            <span className="playback-header__pill playback-header__pill--subdivision">
+              {metronomeSubdivision}x
+            </span>
+          )}
+        </div>
+      </button>
 
       <button
         type="button"
         className={`playback-header__edit ${isEditMode ? 'playback-header__edit--active' : ''}`}
         onClick={onToggleEditMode}
         disabled={status !== 'connected' && !isEditMode}
-        aria-label={isEditMode ? 'Finalizar edición' : 'Editar pads'}
-        title={isEditMode ? 'Finalizar edición' : 'Editar pads'}
+        aria-label={isEditMode ? t('finishEditing') : t('editPads')}
+        title={isEditMode ? t('finishEditing') : t('editPads')}
         aria-pressed={isEditMode}
       >
         <EditIcon />

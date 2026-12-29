@@ -1,9 +1,18 @@
+import {
+  DEFAULT_METRONOME_VOLUME as SHARED_DEFAULT_METRONOME_VOLUME,
+  DEFAULT_TIME_SIGNATURE,
+  MAX_METRONOME_VOLUME as SHARED_MAX_METRONOME_VOLUME,
+  METRONOME_VOLUME_STEP_INCREMENT as SHARED_METRONOME_VOLUME_STEP_INCREMENT,
+  MIN_METRONOME_VOLUME as SHARED_MIN_METRONOME_VOLUME,
+  QUICK_TIME_SIGNATURES
+} from '@bgpads/shared';
 import { Language, Theme } from './types';
 
 export const REMOTE_PROGRESS_SYNC_INTERVAL_MS = 100;
 export const REMOTE_COMMAND_TIMEOUT_MS = 10000;
 
-export const CONFIG_FILE_NAME = 'bgpads-config-test.json'; // TODO: Restore this to 'bgpads-config.json' when ready for migration to the new config file format
+export const CONFIG_FILE_NAME = 'bgpads-config.json';
+export const LEGACY_CONFIG_FILE_NAME = 'bgpads-config-test.json';
 
 export const SHORTCUT_KEYS_TO_IGNORE = ['CONTROL', 'SHIFT', 'ALT', 'META'];
 
@@ -19,19 +28,19 @@ export const DEFAULT_KEYBINDING_MODE = 'auto';
 export const DEFAULT_METRONOME_FREQUENCY = 1050; // Hz
 export const DEFAULT_METRONOME_DECAY = 0.06; // Seconds
 export const DEFAULT_METRONOME_HARMONIC_COUNT = 3;
-export const DEFAULT_METRONOME_VOLUME = 0.5;
+export const DEFAULT_METRONOME_VOLUME = SHARED_DEFAULT_METRONOME_VOLUME;
 export const DEFAULT_METRONOME_COLOR = 'var(--accent-color)';
-export const MIN_METRONOME_VOLUME = 0;
-export const MAX_METRONOME_VOLUME = 1;
-export const METRONOME_VOLUME_STEP_INCREMENT = 0.1;
+export const MIN_METRONOME_VOLUME = SHARED_MIN_METRONOME_VOLUME;
+export const MAX_METRONOME_VOLUME = SHARED_MAX_METRONOME_VOLUME;
+export const METRONOME_VOLUME_STEP_INCREMENT = SHARED_METRONOME_VOLUME_STEP_INCREMENT;
 
 export const DEFAULT_METRONOME_ACCENT_FREQUENCY = 1500;
 export const DEFAULT_METRONOME_ACCENT_DECAY = 0.06;
 export const DEFAULT_METRONOME_ACCENT_HARMONIC_COUNT = 3;
-export const DEFAULT_BEAT_ACCENTS = [0]; // First beat accented by default
+export const DEFAULT_BEAT_ACCENTS = [0]; // Legacy fallback for 4/4 migration
 
-export const DEFAULT_METRONOME_TIME_SIGNATURE = '4/4';
-export const DEFAULT_METRONOME_TIME_SIGNATURES = ['4/4', '4/8'];
+export const DEFAULT_METRONOME_TIME_SIGNATURE = DEFAULT_TIME_SIGNATURE;
+export const DEFAULT_METRONOME_TIME_SIGNATURES: readonly string[] = QUICK_TIME_SIGNATURES;
 
 export const DEFAULT_LANGUAGE: Language = 'en';
 export const DEFAULT_THEME: Theme = 'dark';
@@ -40,12 +49,6 @@ export const DEFAULT_MAIN_WINDOW_WIDTH = 320;
 export const DEFAULT_MAIN_WINDOW_HEIGHT = 360;
 export const MAIN_WINDOW_MIN_WIDTH = 150;
 export const MAIN_WINDOW_MIN_HEIGHT = 150;
-
-export const DEFAULT_SETTINGS_WINDOW_WIDTH = 500;
-export const DEFAULT_SETTINGS_WINDOW_HEIGHT = 600;
-
-export const DEFAULT_ABOUT_WINDOW_WIDTH = 400;
-export const DEFAULT_ABOUT_WINDOW_HEIGHT = 500;
 
 export const COLORS = [
   '#ef4444', // red

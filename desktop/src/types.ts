@@ -18,8 +18,22 @@ export interface TonalPadBankValidation {
   missingKeys: TonalPadKey[];
 }
 
-export interface RemoteConnectionInfo {
-  host: string;
-  port: number;
+export interface WifiConnectionOption {
+  ip: string;
   interfaceName: string;
+  ipUrl: string;
+  mdnsUrl: string;
+}
+
+export interface TailscaleConnectionOption {
+  ip: string;
+  interfaceName: string;
+  ipUrl: string;
+}
+
+export interface RemoteConnectionOptions {
+  port: number;
+  hostname: string;
+  wifi: WifiConnectionOption | null;
+  tailscale: TailscaleConnectionOption | null;
 }

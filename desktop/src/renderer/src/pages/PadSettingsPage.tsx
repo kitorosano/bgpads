@@ -19,60 +19,96 @@ export const PadSettingsSection = () => {
     selectBank
   } = useTonalPadBank();
 
+  const availableCount = tonalBankValidation?.availableKeys.length ?? 0;
+  const missingKeys = tonalBankValidation?.missingKeys ?? [];
+
   return (
-    <>
-      <div className="control-group" style={{ marginBottom: '20px' }}>
-        <label>
-          {t('fadeOutDuration')}: {fadeOutDuration.toFixed(1)}s
-        </label>
-        <input
-          type="range"
-          min="0"
-          max="10"
-          step={CROSSFADE_STEP_INCREMENT}
-          value={fadeOutDuration}
-          onChange={(e) => setFadeOutDuration(parseFloat(e.target.value))}
-          style={{ width: '100%' }}
-        />
-      </div>
+    <div className="settings-stack">
+      <section className="settings-section-card">
+        <div className="settings-control-group">
+          <div className="flex-between">
+            <label className="settings-field-label" htmlFor="fade-out-slider">
+              {t('fadeOutDuration')}
+            </label>
+            <span className="metronome-value-readout">{fadeOutDuration.toFixed(1)} s</span>
+          </div>
+          <input
+            id="fade-out-slider"
+            type="range"
+            min="0"
+            max="10"
+            step={CROSSFADE_STEP_INCREMENT}
+            value={fadeOutDuration}
+            onChange={(e) => setFadeOutDuration(parseFloat(e.target.value))}
+          />
+        </div>
 
-      <div
-        className="control-group"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '20px'
-        }}
-      >
-        <label style={{ margin: 0 }}>{t('autoAssignPositionBasedShortcuts')}</label>
-        <input
-          type="checkbox"
-          checked={!!autoAssignPositionBasedShortcuts}
-          onChange={(e) => setAutoAssignPositionBasedShortcuts(e.target.checked)}
-          style={{ width: '20px', height: '20px', cursor: 'pointer' }}
-        />
-      </div>
+        <div className="settings-toggle-row">
+          <span className="settings-toggle-label">{t('autoAssignPositionBasedShortcuts')}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(autoAssignPositionBasedShortcuts)}
+            aria-label={t('autoAssignPositionBasedShortcuts')}
+            className={`hw-switch ${autoAssignPositionBasedShortcuts ? 'active' : ''}`}
+            onClick={() => setAutoAssignPositionBasedShortcuts(!autoAssignPositionBasedShortcuts)}
+          >
+            <span className="hw-switch-thumb" />
+          </button>
+        </div>
+      </section>
 
-      <div>
-        <h3>Tonal Pad Bank</h3>
+      <section className="settings-section-card">
+        <div className="flex-between">
+          <h2 className="settings-section-title">{t('tonalPadBank')}</h2>
+          <button
+            type="button"
+            className="hw-btn hw-btn--primary"
+            onClick={() => void selectBank()}
+          >
+            {t('selectFolder')}
+          </button>
+        </div>
 
-        <p>{tonalPadBankPath ?? 'No tonal pad bank selected'}</p>
-        {isValidating && <p>Validating...</p>}
-
-        <button onClick={selectBank}>Select folder</button>
-
-        <div>
-          {/* {tonalBankValidation?.availableKeys && tonalBankValidation.availableKeys.length > 0 && (
-            <p>Available: {tonalBankValidation.availableKeys.join(' - ') || 'None'}</p>
-          )} */}
-
-          {tonalBankValidation?.missingKeys && tonalBankValidation.missingKeys.length > 0 && (
-            <p>Missing: {tonalBankValidation.missingKeys.join(' - ') || 'None'}</p>
+        <div className="tonal-bank-path-box" title={tonalPadBankPath ?? ''}>
+          {tonalPadBankPath ? (
+            <span className="tonal-bank-path-text">{tonalPadBankPath}</span>
+          ) : (
+            <span className="tonal-bank-path-empty">{t('noTonalPadBankSelected')}</span>
           )}
         </div>
-      </div>
-    </>
+
+        {isValidating && <p className="tonal-bank-status-hint">{t('validatingBank')}</p>}
+
+        {!isValidating && tonalBankValidation && (
+          <div className="tonal-bank-summary">
+            {missingKeys.length === 0 ? (
+              <div className="tonal-bank-pill tonal-bank-pill--ok">
+                <span className="tonal-bank-dot tonal-bank-dot--ok" aria-hidden="true" />
+                <span>{t('allKeysAvailable')}</span>
+              </div>
+            ) : (
+              <>
+                {availableCount > 0 && (
+                  <div className="tonal-bank-pill tonal-bank-pill--ok">
+                    <span className="tonal-bank-dot tonal-bank-dot--ok" aria-hidden="true" />
+                    <span>
+                      {t('availableKeys')}: {tonalBankValidation.availableKeys.join(' · ')}
+                    </span>
+                  </div>
+                )}
+                <div className="tonal-bank-pill tonal-bank-pill--warn">
+                  <span className="tonal-bank-dot tonal-bank-dot--warn" aria-hidden="true" />
+                  <span>
+                    {t('missingKeys')}: {missingKeys.join(' · ')}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
   );
 };
 
@@ -80,9 +116,8 @@ export const PadSettingsPage = () => {
   const { t } = useI18n();
 
   return (
-    <div className="app-container" style={{ padding: '20px', overflowY: 'auto' }}>
-      <h2>{t('padsSettings')}</h2>
-
+    <div className="settings-page">
+      <h1 className="settings-page-title">{t('padsSettings')}</h1>
       <PadSettingsSection />
     </div>
   );

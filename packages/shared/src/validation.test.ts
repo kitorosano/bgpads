@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BPM, MAX_BPM, MAX_TRACK_VOLUME, MIN_BPM, MIN_TRACK_VOLUME } from './audio.js';
 import {
   clampBpm,
+  isValidBeatAccents,
   isValidBpm,
   isValidColor,
   isValidNumber,
+  isValidObject,
   isValidText,
   isValidTonalKey,
   isValidTrack,
@@ -123,6 +125,8 @@ describe('isValidVolume', () => {
 
 describe('isValidBpm', () => {
   it('should accept integer and decimal BPM values', () => {
+    expect(isValidBpm(30)).toBe(true);
+    expect(isValidBpm(42)).toBe(true);
     expect(isValidBpm(120)).toBe(true);
     expect(isValidBpm(120.5)).toBe(true);
     expect(isValidBpm(MIN_BPM)).toBe(true);
@@ -164,6 +168,61 @@ describe('isValidTonalKey', () => {
   });
 });
 
+describe('isValidObject', () => {
+  it('should accept plain objects', () => {
+    expect(isValidObject({})).toBe(true);
+    expect(isValidObject({ a: 1 })).toBe(true);
+  });
+
+  it('should reject non-object values and arrays', () => {
+    expect(isValidObject(null)).toBe(false);
+    expect(isValidObject(undefined)).toBe(false);
+    expect(isValidObject([])).toBe(false);
+    expect(isValidObject('object')).toBe(false);
+    expect(isValidObject(123)).toBe(false);
+    expect(isValidObject(true)).toBe(false);
+  });
+});
+
+describe('isValidBeatAccents', () => {
+  it('should accept arrays of non-negative integers under 16', () => {
+    expect(isValidBeatAccents([])).toBe(true);
+    expect(isValidBeatAccents([0])).toBe(true);
+    expect(isValidBeatAccents([0, 2])).toBe(true);
+    expect(isValidBeatAccents([1, 0, 0, 0])).toBe(true);
+    expect(isValidBeatAccents([0, 1, 2, 3])).toBe(true);
+    expect(isValidBeatAccents([0, 15])).toBe(true);
+  });
+
+  it('should reject arrays with negative, out-of-range, or non-integer numbers', () => {
+    expect(isValidBeatAccents([-1])).toBe(false);
+    expect(isValidBeatAccents([0, -2])).toBe(false);
+    expect(isValidBeatAccents([16])).toBe(false);
+    expect(isValidBeatAccents([0, 100])).toBe(false);
+    expect(isValidBeatAccents([0.5])).toBe(false);
+    expect(isValidBeatAccents([1, 0.5, 0, 0])).toBe(false);
+  });
+
+  it('should reject arrays with non-finite or non-numeric entries', () => {
+    expect(isValidBeatAccents([NaN])).toBe(false);
+    expect(isValidBeatAccents([Infinity])).toBe(false);
+    expect(isValidBeatAccents([-Infinity])).toBe(false);
+    expect(isValidBeatAccents(['0'])).toBe(false);
+    expect(isValidBeatAccents([null])).toBe(false);
+    expect(isValidBeatAccents([undefined])).toBe(false);
+    expect(isValidBeatAccents([{}])).toBe(false);
+  });
+
+  it('should reject non-array values', () => {
+    expect(isValidBeatAccents(null)).toBe(false);
+    expect(isValidBeatAccents(undefined)).toBe(false);
+    expect(isValidBeatAccents('1,0,0,0')).toBe(false);
+    expect(isValidBeatAccents(0)).toBe(false);
+    expect(isValidBeatAccents(true)).toBe(false);
+    expect(isValidBeatAccents({})).toBe(false);
+  });
+});
+
 describe('isValidTrack', () => {
   it('should accept a valid track object', () => {
     const validTrack = {
@@ -175,6 +234,22 @@ describe('isValidTrack', () => {
     };
 
     expect(isValidTrack(validTrack)).toBe(true);
+    expect(isValidTrack({ ...validTrack, timeSignature: '6/8' })).toBe(true);
+  });
+
+  it('should reject tracks with invalid optional timeSignature', () => {
+    const baseTrack = {
+      id: 'track1',
+      name: 'My Track',
+      color: '#FF5733',
+      volume: 0.5,
+      bpm: 120
+    };
+
+    expect(isValidTrack({ ...baseTrack, timeSignature: '4/3' })).toBe(false);
+    expect(isValidTrack({ ...baseTrack, timeSignature: '' })).toBe(false);
+    expect(isValidTrack({ ...baseTrack, timeSignature: null })).toBe(false);
+    expect(isValidTrack({ ...baseTrack, timeSignature: 4 })).toBe(false);
   });
 
   it('should reject non-object values', () => {

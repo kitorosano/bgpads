@@ -1,25 +1,99 @@
-import { RemoteState } from '@bgpads/shared';
+import { type RemoteClientInfo, type RemoteSecurityConfig, type RemoteState } from '@bgpads/shared';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
+import { randomInt } from 'crypto';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  type MenuItemConstructorOptions,
+  screen,
+  shell
+} from 'electron';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import icon from '../../resources/icon.png?asset';
-import {
-  DEFAULT_ABOUT_WINDOW_HEIGHT,
-  DEFAULT_ABOUT_WINDOW_WIDTH,
-  DEFAULT_LANGUAGE,
-  DEFAULT_SETTINGS_WINDOW_HEIGHT,
-  DEFAULT_SETTINGS_WINDOW_WIDTH,
-  MAIN_WINDOW_MIN_HEIGHT,
-  MAIN_WINDOW_MIN_WIDTH
-} from '../constants';
+import { DEFAULT_LANGUAGE, MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '../constants';
 import { translations } from '../i18n';
 import type { Language } from '../types';
+import { setupAutoUpdater } from './autoUpdater';
 import { readConfig, setupPersistence, writeConfig } from './persistence';
 import { createRemoteCommandBridge } from './remoteCommandBridge';
-import { createRemoteConnectionPayload, getRemoteConnectionInfo } from './remoteConnection';
+import { getRemoteConnectionOptions } from './remoteConnection';
 import { createRemoteControlServer } from './remoteControlServer';
 import { resolveTonalPadPath, validateTonalPadBank } from './tonalPadBank';
+
+const REMOTE_PIN_PATTERN = /^\d{4,6}$/;
+
+const generateRandomPin = (excludePin?: string): string => {
+  let candidate = String(randomInt(1000, 10000));
+  while (excludePin && candidate === excludePin) {
+    candidate = String(randomInt(1000, 10000));
+  }
+  return candidate;
+};
+
+const loadInitialRemoteSecurity = (): RemoteSecurityConfig => {
+  const rawConfig = readConfig()?.remoteSecurity;
+  const candidate =
+    rawConfig && typeof rawConfig === 'object' && !Array.isArray(rawConfig)
+      ? (rawConfig as Record<string, unknown>)
+      : null;
+
+  const requirePin = typeof candidate?.requirePin === 'boolean' ? candidate.requirePin : false;
+  const rawPin = typeof candidate?.pin === 'string' ? candidate.pin.trim() : '';
+  const pin = REMOTE_PIN_PATTERN.test(rawPin) ? rawPin : generateRandomPin();
+
+  return { requirePin, pin };
+};
+
+const sanitizeRemoteSecurityUpdate = (next: unknown, currentPin: string): RemoteSecurityConfig => {
+  if (!next || typeof next !== 'object' || Array.isArray(next)) {
+    throw new Error('Invalid remote security configuration');
+  }
+
+  const candidate = next as Record<string, unknown>;
+  if (typeof candidate.requirePin !== 'boolean') {
+    throw new Error('Invalid requirePin flag');
+  }
+
+  const requirePin = candidate.requirePin;
+  const rawPin = typeof candidate.pin === 'string' ? candidate.pin.trim() : '';
+
+  if (requirePin) {
+    if (rawPin.length === 0) {
+      return {
+        requirePin: true,
+        pin: generateRandomPin(currentPin)
+      };
+    }
+
+    if (!REMOTE_PIN_PATTERN.test(rawPin)) {
+      throw new Error('PIN must be 4 to 6 numeric digits');
+    }
+
+    return {
+      requirePin: true,
+      pin: rawPin
+    };
+  }
+
+  if (rawPin.length > 0 && !REMOTE_PIN_PATTERN.test(rawPin)) {
+    throw new Error('PIN must be 4 to 6 numeric digits');
+  }
+
+  const preservedPin = REMOTE_PIN_PATTERN.test(rawPin)
+    ? rawPin
+    : REMOTE_PIN_PATTERN.test(currentPin)
+      ? currentPin
+      : generateRandomPin();
+
+  return {
+    requirePin: false,
+    pin: preservedPin
+  };
+};
 
 // Global reference to main window
 let mainWindow: BrowserWindow | null = null;
@@ -27,19 +101,31 @@ const remoteCommandBridge = createRemoteCommandBridge({
   getMainWindow: () => mainWindow
 });
 
+const navigateMainWindow = (
+  channel: 'menu-open-remote' | 'menu-open-settings' | 'menu-open-about'
+) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  mainWindow.show();
+  mainWindow.focus();
+  mainWindow.webContents.send(channel);
+};
+
 const setMenu = (language: Language) => {
   const t = translations[language] || translations[DEFAULT_LANGUAGE];
-  const template = [
+  const template: MenuItemConstructorOptions[] = [
     {
       label: t.file,
       submenu: [
         {
           label: t.remoteControl,
-          click: () => ipcMain.emit('menu-open-remote')
+          click: () => navigateMainWindow('menu-open-remote')
         },
         {
           label: t.preferences,
-          click: () => ipcMain.emit('menu-open-settings')
+          click: () => navigateMainWindow('menu-open-settings')
         },
         { label: t.quit, role: 'quit' }
       ]
@@ -75,12 +161,12 @@ const setMenu = (language: Language) => {
       submenu: [
         {
           label: t.about,
-          click: () => ipcMain.emit('menu-open-about')
+          click: () => navigateMainWindow('menu-open-about')
         }
       ]
     }
   ];
-  const menu = Menu.buildFromTemplate(template as any);
+  const menu = Menu.buildFromTemplate(template);
   Menu.setApplicationMenu(menu);
 };
 
@@ -223,75 +309,15 @@ app.whenReady().then(() => {
 
   setupPersistence();
 
-  // Window Management
-  let settingsWindow: BrowserWindow | null = null;
-  let remoteWindow: BrowserWindow | null = null;
-  let aboutWindow: BrowserWindow | null = null;
-
-  const createAuxWindow = (
-    path: string,
-    title: string,
-    width = DEFAULT_SETTINGS_WINDOW_WIDTH,
-    height = DEFAULT_SETTINGS_WINDOW_HEIGHT
-  ) => {
-    const win = new BrowserWindow({
-      width,
-      height,
-      title,
-      autoHideMenuBar: true,
-      icon,
-      parent: mainWindow || undefined,
-      modal: false, // Separate window, not modal
-      webPreferences: {
-        preload: join(__dirname, '../preload/index.js'),
-        sandbox: false
-      }
-    });
-
-    if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-      win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#${path}`);
-    } else {
-      win.loadFile(join(__dirname, '../renderer/index.html'), { hash: path });
-    }
-
-    return win;
-  };
-
-  ipcMain.on('menu-open-remote', () => {
-    if (remoteWindow && !remoteWindow.isDestroyed()) {
-      remoteWindow.focus();
-      return;
-    }
-
-    remoteWindow = createAuxWindow('/remote', 'BGPads Remote', 400, 500);
-  });
-
-  ipcMain.on('menu-open-settings', () => {
-    if (settingsWindow && !settingsWindow.isDestroyed()) {
-      settingsWindow.focus();
-      return;
-    }
-    settingsWindow = createAuxWindow('/settings', 'Preferences');
-  });
-
-  ipcMain.on('menu-open-about', () => {
-    if (aboutWindow && !aboutWindow.isDestroyed()) {
-      aboutWindow.focus();
-      return;
-    }
-    aboutWindow = createAuxWindow(
-      '/about',
-      'About',
-      DEFAULT_ABOUT_WINDOW_WIDTH,
-      DEFAULT_ABOUT_WINDOW_HEIGHT
-    );
-  });
+  let currentRemoteSecurity = loadInitialRemoteSecurity();
 
   const remoteControlServer = createRemoteControlServer({
-    onCommand: (command) => {
-      mainWindow?.webContents.send('remote-command', command);
-    },
-    onCommandRequest: (request) => remoteCommandBridge.dispatch(request)
+    onCommandRequest: (request) => remoteCommandBridge.dispatch(request),
+    initialSecurity: currentRemoteSecurity,
+    onClientsChange: (clients: RemoteClientInfo[]) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.send('remote-clients-changed', clients);
+    }
   });
   ipcMain.on('remote-command-response', (event, response: unknown) => {
     remoteCommandBridge.handleResponse(event.sender, response);
@@ -300,14 +326,67 @@ app.whenReady().then(() => {
     remoteControlServer.updateState(state);
   });
 
-  ipcMain.handle('broadcast-settings-change', (_event, config) => {
-    // Update menu language if changed
-    if (config.language) {
-      setMenu(config.language);
+  ipcMain.handle('get-remote-clients', () => {
+    return remoteControlServer.getConnectedClients();
+  });
+
+  ipcMain.handle('disconnect-remote-client', (_event, clientId: string) => {
+    if (typeof clientId !== 'string' || !clientId.trim()) return false;
+    return remoteControlServer.disconnectClient(clientId);
+  });
+
+  ipcMain.handle('get-remote-security', () => {
+    return currentRemoteSecurity;
+  });
+
+  ipcMain.handle('set-remote-security', (_event, next: RemoteSecurityConfig) => {
+    const sanitized = sanitizeRemoteSecurityUpdate(next, currentRemoteSecurity.pin);
+    currentRemoteSecurity = sanitized;
+    const existingConfig = readConfig();
+    const updatedConfig = {
+      ...(existingConfig || {}),
+      remoteSecurity: sanitized
+    };
+    writeConfig(updatedConfig);
+    if (existingConfig && 'tracks' in existingConfig && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('settings-changed', updatedConfig);
     }
-    // Broadcast to all windows
+    remoteControlServer.setSecurityConfig(sanitized);
+    return sanitized;
+  });
+
+  ipcMain.handle('broadcast-settings-change', (event, config) => {
+    const isPlainConfig = config !== null && typeof config === 'object' && !Array.isArray(config);
+    let configToBroadcast = config;
+
+    if (isPlainConfig) {
+      const candidateSecurity = (config as Record<string, unknown>).remoteSecurity as
+        Partial<RemoteSecurityConfig> | undefined;
+      const matchesCurrentSecurity =
+        candidateSecurity !== null &&
+        typeof candidateSecurity === 'object' &&
+        candidateSecurity.requirePin === currentRemoteSecurity.requirePin &&
+        candidateSecurity.pin === currentRemoteSecurity.pin;
+
+      if (!matchesCurrentSecurity) {
+        configToBroadcast = {
+          ...(readConfig() || {}),
+          ...(config as Record<string, unknown>),
+          remoteSecurity: currentRemoteSecurity
+        };
+        writeConfig(configToBroadcast);
+      }
+    }
+
+    // Update menu language if changed
+    if (configToBroadcast?.language) {
+      setMenu(configToBroadcast.language);
+    }
+    // Broadcast to any other open windows (skip sender to avoid redundant re-hydration)
     BrowserWindow.getAllWindows().forEach((win) => {
-      win.webContents.send('settings-changed', config);
+      if (win.webContents.id !== event.sender.id) {
+        win.webContents.send('settings-changed', configToBroadcast);
+      }
     });
   });
 
@@ -315,7 +394,7 @@ app.whenReady().then(() => {
     if (!mainWindow) return null;
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Audio', extensions: ['mp3'] }]
+      filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'flac', 'm4a'] }]
     });
     if (canceled) return null;
     return filePaths;
@@ -377,17 +456,12 @@ app.whenReady().then(() => {
     return resolveTonalPadPath(directoryPath, key);
   });
 
-  ipcMain.handle('get-remote-connection-info', () => {
-    return getRemoteConnectionInfo();
-  });
-  ipcMain.handle('get-remote-connection-payload', () => {
-    const connectionInfo = getRemoteConnectionInfo();
-    if (!connectionInfo) return null;
-
-    return createRemoteConnectionPayload();
+  ipcMain.handle('get-remote-connection-options', () => {
+    return getRemoteConnectionOptions();
   });
 
   createWindow();
+  setupAutoUpdater(() => mainWindow);
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the

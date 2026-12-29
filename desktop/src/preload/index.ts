@@ -1,12 +1,13 @@
 import type {
-  RemoteCommand,
+  RemoteClientInfo,
   RemoteCommandRequest,
   RemoteCommandResponse,
+  RemoteSecurityConfig,
   RemoteState
 } from '@bgpads/shared';
 import { electronAPI } from '@electron-toolkit/preload';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { TonalPadBankValidation } from '../types';
+import type { RemoteConnectionOptions, TonalPadBankValidation } from '../types';
 
 const api = {
   loadConfig: (): Promise<unknown> => ipcRenderer.invoke('load-config'),
@@ -27,8 +28,21 @@ const api = {
   resolveTonalPadPath: (directoryPath: string, key: string): Promise<string> =>
     ipcRenderer.invoke('resolve-tonal-pad-path', directoryPath, key),
 
-  getRemoteConnectionInfo: () => ipcRenderer.invoke('get-remote-connection-info'),
-  getRemoteConnectionPayload: () => ipcRenderer.invoke('get-remote-connection-payload'),
+  getRemoteConnectionOptions: (): Promise<RemoteConnectionOptions> =>
+    ipcRenderer.invoke('get-remote-connection-options'),
+
+  getRemoteClients: (): Promise<RemoteClientInfo[]> => ipcRenderer.invoke('get-remote-clients'),
+  disconnectRemoteClient: (clientId: string): Promise<boolean> =>
+    ipcRenderer.invoke('disconnect-remote-client', clientId),
+  onRemoteClientsChanged: (callback: (clients: RemoteClientInfo[]) => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent, clients: RemoteClientInfo[]) =>
+      callback(clients);
+    ipcRenderer.on('remote-clients-changed', subscription);
+    return () => ipcRenderer.removeListener('remote-clients-changed', subscription);
+  },
+  getRemoteSecurity: (): Promise<RemoteSecurityConfig> => ipcRenderer.invoke('get-remote-security'),
+  setRemoteSecurity: (config: RemoteSecurityConfig): Promise<RemoteSecurityConfig> =>
+    ipcRenderer.invoke('set-remote-security', config),
 
   updateRemoteState: (state: RemoteState): void => {
     ipcRenderer.send('remote-state-update', state);
@@ -49,6 +63,11 @@ const api = {
     ipcRenderer.on('menu-open-settings', subscription);
     return () => ipcRenderer.removeListener('menu-open-settings', subscription);
   },
+  onMenuOpenRemote: (callback: () => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent) => callback();
+    ipcRenderer.on('menu-open-remote', subscription);
+    return () => ipcRenderer.removeListener('menu-open-remote', subscription);
+  },
   onMenuOpenAbout: (callback: () => void) => {
     const subscription = (_event: Electron.IpcRendererEvent) => callback();
     ipcRenderer.on('menu-open-about', subscription);
@@ -64,13 +83,6 @@ const api = {
     const subscription = (_event: Electron.IpcRendererEvent) => callback();
     ipcRenderer.on('menu-import-tracks', subscription);
     return () => ipcRenderer.removeListener('menu-import-tracks', subscription);
-  },
-
-  onRemoteCommand: (callback: (command: RemoteCommand) => void) => {
-    const subscription = (_event: Electron.IpcRendererEvent, command: RemoteCommand) =>
-      callback(command);
-    ipcRenderer.on('remote-command', subscription);
-    return () => ipcRenderer.removeListener('remote-command', subscription);
   },
 
   onRemoteCommandRequest: (callback: (request: RemoteCommandRequest) => void) => {

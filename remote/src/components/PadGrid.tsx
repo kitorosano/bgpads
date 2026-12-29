@@ -1,7 +1,9 @@
-import type { RemoteCommand, RemoteTrack } from '@bgpads/shared';
+import type { RemoteTrack } from '@bgpads/shared';
 import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import { useInterpolatedPlayback } from '../hooks/useInterpolatedPlayback';
+import type { SendRemoteCommand } from '../types';
+import { getCommandErrorMessage } from '../utils/commandErrors';
 import { triggerHapticFeedback } from '../utils/haptics';
 import { FadeOutProgress } from './FadeOutProgress';
 import './PadGrid.css';
@@ -17,7 +19,8 @@ interface Props {
   fadingOutTrackId: string | null;
   fadeOutDuration: number;
   fadeOutStartedAt: number | null;
-  sendCommand: (command: RemoteCommand) => boolean;
+  sendCommand: SendRemoteCommand;
+  onCommandError: (message: string) => void;
   onSelectTrack: (trackId: string) => void;
 }
 
@@ -32,6 +35,7 @@ export function PadGrid({
   fadeOutDuration,
   fadeOutStartedAt,
   sendCommand,
+  onCommandError,
   onSelectTrack
 }: Props) {
   const { t } = useI18n();
@@ -50,18 +54,43 @@ export function PadGrid({
   const [draggedTrackId, setDraggedTrackId] = useState<string | null>(null);
   const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
 
-  const handleOnClick = (trackId: string) => {
+  const [pendingPlayTrackId, setPendingPlayTrackId] = useState<string | null>(null);
+  const pendingPlayTrackIdRef = useRef<string | null>(null);
+  const playRequestSeqRef = useRef(0);
+
+  const [isReordering, setIsReordering] = useState(false);
+  const isReorderingRef = useRef(false);
+
+  const handleOnClick = async (trackId: string) => {
     if (isEditMode) {
+      if (isReorderingRef.current) return;
       onSelectTrack(trackId);
       return;
     }
 
-    const sent = sendCommand({ type: 'track.play', trackId });
-    if (sent) triggerHapticFeedback();
+    if (disabled || pendingPlayTrackIdRef.current === trackId) return;
+
+    triggerHapticFeedback();
+
+    const requestSeq = playRequestSeqRef.current + 1;
+    playRequestSeqRef.current = requestSeq;
+    pendingPlayTrackIdRef.current = trackId;
+    setPendingPlayTrackId(trackId);
+
+    const result = await sendCommand({ type: 'track.play', trackId });
+
+    if (playRequestSeqRef.current === requestSeq) {
+      pendingPlayTrackIdRef.current = null;
+      setPendingPlayTrackId(null);
+    }
+
+    if (!result.ok && result.code !== 'PLAYBACK_SUPERSEDED') {
+      onCommandError(getCommandErrorMessage(result, t));
+    }
   };
 
   const handleDragStart = (event: PointerEvent<HTMLSpanElement>, trackId: string) => {
-    if (!isEditMode || disabled) return;
+    if (!isEditMode || disabled || isReorderingRef.current) return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -98,17 +127,27 @@ export function PadGrid({
     const pad = element?.closest<HTMLElement>('[data-track-id]');
     const destinationId = pad?.dataset.trackId;
 
-    if (destinationId && destinationId !== drag.sourceTrackId) {
-      sendCommand({
-        type: 'track.reorder',
-        sourceTrackId: drag.sourceTrackId,
-        targetTrackId: destinationId
-      });
-    }
-
     dragRef.current = null;
     setDraggedTrackId(null);
     setTargetTrackId(null);
+
+    if (destinationId && destinationId !== drag.sourceTrackId && !isReorderingRef.current) {
+      isReorderingRef.current = true;
+      setIsReordering(true);
+
+      void sendCommand({
+        type: 'track.reorder',
+        sourceTrackId: drag.sourceTrackId,
+        targetTrackId: destinationId
+      }).then((result) => {
+        isReorderingRef.current = false;
+        setIsReordering(false);
+
+        if (!result.ok) {
+          onCommandError(getCommandErrorMessage(result, t));
+        }
+      });
+    }
   };
 
   const handleDragCancel = () => {
@@ -135,8 +174,11 @@ export function PadGrid({
 
   return (
     <section
-      className={`pad-grid pad-grid--${gridSize}`}
+      className={`pad-grid pad-grid--${gridSize} ${
+        !isEditMode ? 'pad-grid--with-fab' : ''
+      } ${isReordering ? 'pad-grid--reordering' : ''}`}
       data-track-count={trackCount}
+      aria-busy={isReordering}
       style={
         {
           '--grid-columns': columns,
@@ -149,6 +191,7 @@ export function PadGrid({
       {tracks.map((track) => {
         const isPlaying = track.id === playingTrackId;
         const isFading = track.id === fadingOutTrackId;
+        const isPending = !isEditMode && track.id === pendingPlayTrackId;
 
         return (
           <button
@@ -156,21 +199,24 @@ export function PadGrid({
             type="button"
             className={`pad 
               ${isPlaying ? 'pad--playing' : isFading ? 'pad--fading' : ''} 
+              ${isPending ? 'pad--pending' : ''}
               ${isEditMode ? 'pad--editing' : ''} 
               ${draggedTrackId === track.id ? 'pad--dragging' : ''}
               ${targetTrackId === track.id ? 'pad--drop-target' : ''}
           `}
             style={{ '--pad-color': track.color } as CSSProperties}
-            disabled={disabled}
-            onClick={() => handleOnClick(track.id)}
+            disabled={disabled || (isEditMode && isReordering)}
+            aria-busy={isPending}
+            onClick={() => void handleOnClick(track.id)}
             data-track-id={track.id}
           >
             {isEditMode && (
               <span
-                className="pad__drag-handle"
+                className={`pad__drag-handle ${isReordering ? 'pad__drag-handle--disabled' : ''}`}
                 role="button"
-                tabIndex={0}
-                aria-label={`Mover ${track.name}`}
+                tabIndex={isReordering ? -1 : 0}
+                aria-label={t('movePad').replace('{name}', track.name)}
+                aria-disabled={isReordering}
                 onClick={(event) => event.stopPropagation()}
                 onPointerDown={(event) => handleDragStart(event, track.id)}
                 onPointerMove={handleDragMove}

@@ -14,18 +14,9 @@ export const Loading = () => {
   }, []);
 
   return (
-    <div
-      className="app-container"
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        height: '100vh',
-        color: 'var(--text-color)'
-      }}
-    >
+    <div className="app-container loading-screen">
       <div className="loading-container">
-        <img src={logoImg} alt="BGPads Logo" width="150" height="150" />
+        <img src={logoImg} alt="BGPads Logo" width="120" height="120" />
         <p>
           {t('loading')}
           {'.'.repeat(counter)}

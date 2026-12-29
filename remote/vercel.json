@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm --filter @bgpads/shared build && tsc -b && vite build",
+  "outputDirectory": "dist"
+}

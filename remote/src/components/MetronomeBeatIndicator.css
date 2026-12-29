@@ -1,100 +1,207 @@
 /* Portrait */
 
 .metronome-beat {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .metronome-beat span {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.2;
+  width: 0.68rem;
+  height: 0.68rem;
+  border-radius: var(--radius-pill);
+  background: var(--secondary);
+  opacity: 0.25;
 }
 
-.metronome-beat--playing span {
-  animation: metronome-beat-pulse 180ms ease-out;
+.metronome-beat--playing.metronome-beat--level-0 span {
+  background: transparent;
+  border: 1.5px solid var(--on-surface-variant);
+  opacity: 0.35;
+  animation: metronome-beat-pulse-mute 180ms ease-out;
 }
 
-.metronome-beat--accented span {
-  background: var(--metronome-color);
-  box-shadow: 0 0 0.65rem var(--metronome-color);
-  animation-name: metronome-accent-beat-pulse;
+.metronome-beat--playing.metronome-beat--level-1 span {
+  background: var(--secondary);
+  animation: metronome-beat-pulse-normal 180ms ease-out;
 }
 
-@keyframes metronome-beat-pulse {
+.metronome-beat--playing.metronome-beat--level-2 span {
+  background: var(--secondary);
+  box-shadow: 0 0 0.5rem color-mix(in srgb, var(--secondary) 75%, transparent);
+  animation: metronome-beat-pulse-secondary 180ms ease-out;
+}
+
+.metronome-beat--playing.metronome-beat--level-3 span {
+  background: var(--metronome-color, var(--primary));
+  box-shadow: 0 0 0.7rem var(--metronome-color, var(--primary));
+  animation: metronome-beat-pulse-primary 190ms ease-out;
+}
+
+@keyframes metronome-beat-pulse-mute {
   0% {
-    opacity: 0.85;
-    transform: scale(1.25);
+    opacity: 0.6;
+    transform: scale(1.06);
   }
 
   100% {
-    opacity: 0.2;
+    opacity: 0.28;
     transform: scale(1);
   }
 }
 
-@keyframes metronome-accent-beat-pulse {
+@keyframes metronome-beat-pulse-normal {
+  0% {
+    opacity: 0.85;
+    transform: scale(1.15);
+  }
+
+  100% {
+    opacity: 0.25;
+    transform: scale(1);
+  }
+}
+
+@keyframes metronome-beat-pulse-secondary {
+  0% {
+    opacity: 0.95;
+    transform: scale(1.35);
+  }
+
+  100% {
+    opacity: 0.25;
+    transform: scale(1);
+  }
+}
+
+@keyframes metronome-beat-pulse-primary {
   0% {
     opacity: 1;
     transform: scale(1.65);
   }
 
   100% {
-    opacity: 0.2;
+    opacity: 0.25;
     transform: scale(1);
   }
 }
 
-/* Landscape */
+/* Landscape: grouped 4-tier LED bars */
 
 .metronome-beats {
   display: none;
-  align-items: center;
-  gap: 0.65rem;
+  align-items: flex-end;
+  gap: 0.72rem;
 }
 
-.metronome-beats__beat {
-  width: 0.9rem;
-  height: 0.9rem;
-  flex-shrink: 0;
+.metronome-beats--compact {
+  gap: 0.45rem;
+}
 
-  border-radius: 50%;
-  border: 2px solid currentColor;
+.metronome-beats__group {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.24rem;
+}
 
-  background: transparent;
+.metronome-beats--compact .metronome-beats__group {
+  gap: 0.16rem;
+}
+
+.metronome-beats__bar {
+  width: 0.52rem;
+  height: 1.05rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 1px;
+  border-radius: var(--radius-sm);
+  transition:
+    transform 80ms ease,
+    opacity 80ms ease,
+    filter 80ms ease;
+}
+
+.metronome-beats--compact .metronome-beats__bar {
+  width: 0.4rem;
+  height: 0.95rem;
+}
+
+.metronome-beats__bar--level-0 {
+  border: 1px solid var(--outline-variant);
   opacity: 0.35;
+}
 
+.metronome-beats__bar--level-0 .metronome-beats__led {
+  opacity: 0;
+}
+
+.metronome-beats__led {
+  width: 100%;
+  flex: 1;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.08);
   transition:
     background-color 80ms ease,
-    border-color 80ms ease,
     box-shadow 80ms ease,
-    opacity 80ms ease,
-    transform 80ms ease;
+    opacity 80ms ease;
 }
 
-.metronome-beats__beat--accented {
-  border-color: var(--metronome-color);
-  border-width: 3px;
+/* Resting lit states per tier */
+.metronome-beats__bar--level-1 .metronome-beats__led--lit {
+  background: var(--on-surface-variant);
+  opacity: 0.55;
+}
+
+.metronome-beats__bar--level-2 .metronome-beats__led--lit {
+  background: var(--secondary);
+  opacity: 0.65;
+}
+
+.metronome-beats__bar--level-3 .metronome-beats__led--lit {
+  background: var(--metronome-color, var(--primary));
   opacity: 0.8;
 }
 
-.metronome-beats__beat--active {
-  background: currentColor;
-  opacity: 1;
-  transform: scale(1.2);
+/* Active beat illumination */
+.metronome-beats__bar--active.metronome-beats__bar--level-0 {
+  border-color: var(--on-surface-variant);
+  opacity: 0.72;
+  transform: scale(1.06);
 }
 
-.metronome-beats__beat--active.metronome-beats__beat--accented {
-  background: var(--metronome-color);
-  border-color: var(--metronome-color);
-  box-shadow: 0 0 0.75rem var(--metronome-color);
+.metronome-beats__bar--active.metronome-beats__bar--level-1 {
+  transform: scaleY(1.08);
+}
+
+.metronome-beats__bar--active.metronome-beats__bar--level-1 .metronome-beats__led--lit {
+  background: var(--secondary);
   opacity: 1;
-  transform: scale(1.35);
+  box-shadow: 0 0 0.35rem color-mix(in srgb, var(--secondary) 70%, transparent);
+}
+
+.metronome-beats__bar--active.metronome-beats__bar--level-2 {
+  transform: scaleY(1.12);
+}
+
+.metronome-beats__bar--active.metronome-beats__bar--level-2 .metronome-beats__led--lit {
+  background: var(--secondary);
+  opacity: 1;
+  box-shadow: 0 0 0.5rem color-mix(in srgb, var(--secondary) 85%, transparent);
+}
+
+.metronome-beats__bar--active.metronome-beats__bar--level-3 {
+  transform: scaleY(1.16);
+}
+
+.metronome-beats__bar--active.metronome-beats__bar--level-3 .metronome-beats__led--lit {
+  background: var(--metronome-color, var(--primary));
+  opacity: 1;
+  box-shadow: 0 0 0.65rem var(--metronome-color, var(--primary));
 }
 
 @media (orientation: landscape) {
@@ -104,5 +211,21 @@
 
   .metronome-beats--landscape {
     display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metronome-beat--playing span {
+    animation: none;
+    opacity: 0.9;
+  }
+
+  .metronome-beat--playing.metronome-beat--level-0 span {
+    opacity: 0.45;
+  }
+
+  .metronome-beats__bar,
+  .metronome-beats__led {
+    transition: none;
   }
 }

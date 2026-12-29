@@ -6,26 +6,34 @@ export const AboutPage = () => {
   const { t } = useI18n();
 
   return (
-    <div className="app-container about-container">
-      <div className="about-logo about-logo-container">
-        <img src={logoImg} alt="BGPads Logo" width="100" height="100" />
-      </div>
+    <div className="about-page">
+      <section className="about-hero-card">
+        <div className="about-logo-bezel">
+          <img src={logoImg} alt="BGPads Logo" width="88" height="88" />
+        </div>
 
-      <h2 className="about-title">BGPads</h2>
+        <div className="about-heading-group">
+          <h1 className="about-title">BGPads</h1>
+          <span className="about-version-pill">v{packageJson.version}</span>
+        </div>
 
-      <div className="about-info about-info-container">
-        <p>
-          <strong>{t('version')}:</strong> {packageJson.version}
-        </p>
-        <p>
-          <strong>{t('author')}:</strong> Esteban Rosano
-        </p>
-        <p>
-          <strong>{t('copyright')}:</strong> © {new Date().getFullYear()} Esteban Rosano
-        </p>
-      </div>
+        <p className="about-description-text">{t('description')}</p>
 
-      <p className="about-description about-description-text">{t('description')}</p>
+        <div className="about-meta-grid">
+          <div className="about-meta-row">
+            <span className="about-meta-label">{t('version')}</span>
+            <span className="about-meta-value">{packageJson.version}</span>
+          </div>
+          <div className="about-meta-row">
+            <span className="about-meta-label">{t('author')}</span>
+            <span className="about-meta-value">Esteban Rosano</span>
+          </div>
+          <div className="about-meta-row">
+            <span className="about-meta-label">{t('copyright')}</span>
+            <span className="about-meta-value">© {new Date().getFullYear()} Esteban Rosano</span>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

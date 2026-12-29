@@ -3,6 +3,7 @@ import { AudioBufferCache } from './AudioBufferCache';
 export interface AudioEnginePlayOptions {
   volume: number;
   fadeOutDuration: number;
+  loop?: boolean;
 }
 
 type AudioEndedListener = (audioKey: string) => void;
@@ -129,6 +130,7 @@ export class AudioEngine {
 
     const source = context.createBufferSource();
     source.buffer = buffer;
+    source.loop = Boolean(options.loop);
 
     const gain = context.createGain();
     gain.gain.value = options.volume;
@@ -164,7 +166,13 @@ export class AudioEngine {
   setVolume(volume: number): void {
     if (!this.audioContext || !this.gainNode) return;
 
-    this.gainNode.gain.setValueAtTime(volume, this.audioContext.currentTime);
+    this.gainNode.gain.setTargetAtTime(Math.max(0, volume), this.audioContext.currentTime, 0.015);
+  }
+
+  setLoop(loop: boolean): void {
+    if (!this.activeSource) return;
+
+    this.activeSource.loop = loop;
   }
 
   retain(audioKey: string): void {

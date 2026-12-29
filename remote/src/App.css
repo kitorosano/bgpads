@@ -1,18 +1,72 @@
 .app {
   width: 100%;
   min-height: 100dvh;
+  background: var(--surface);
+  color: var(--on-surface);
 }
 
 .app--connection {
   display: flex;
+  align-items: center;
   justify-content: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }
 
 .app--playback {
+  position: relative;
   height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.app__error-banner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+
+  margin: 0.5rem max(0.65rem, env(safe-area-inset-right)) 0 max(0.65rem, env(safe-area-inset-left));
+  padding: 0.65rem 0.85rem;
+
+  border-radius: var(--radius-md);
+  background: var(--danger-surface);
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.app__error-banner-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.app__error-banner-dismiss {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: rgba(248, 113, 113, 0.16);
+  color: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    transform 100ms ease;
+}
+
+.app__error-banner-dismiss:active {
+  transform: scale(0.98);
 }
 
 .app__add-tonal {
@@ -23,26 +77,52 @@
   gap: 0.5rem;
 
   min-height: 3rem;
-  margin: 0.25rem 0.5rem;
-  margin-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  margin: 0.25rem max(0.65rem, env(safe-area-inset-right))
+    max(0.65rem, env(safe-area-inset-bottom)) max(0.65rem, env(safe-area-inset-left));
+  padding: 0 1rem;
 
-  border: 1px dashed rgba(255, 255, 255, 0.4);
-  border-radius: 0.75rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
 
-  background: rgba(255, 255, 255, 0.07);
-  color: inherit;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  box-shadow: var(--recessed-shadow);
 
-  font: inherit;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 140ms ease,
+    transform 100ms ease,
+    opacity 140ms ease;
+}
+
+.app__add-tonal:hover:not(:disabled) {
+  background: var(--surface-bright);
+}
+
+.app__add-tonal:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .app__add-tonal span {
-  font-size: 1.5rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
   line-height: 1;
+  color: var(--primary);
 }
 
 .app__add-tonal:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app__error-banner-dismiss,
+  .app__add-tonal {
+    transition: none;
+  }
 }

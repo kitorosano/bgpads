@@ -1,24 +1,48 @@
 import {
-  parseRemoteCommand,
+  parseRemoteAuthRequest,
   parseRemoteCommandRequest,
   REMOTE_CONTROL_PORT,
+  REMOTE_DISCONNECT_BY_HOST_CODE,
+  serializeRemoteAuthChallenge,
+  serializeRemoteAuthResult,
   serializeRemoteCommandResponse,
   serializeRemoteState,
-  type RemoteCommand,
+  type RemoteClientInfo,
   type RemoteCommandRequest,
   type RemoteCommandResponse,
+  type RemoteSecurityConfig,
   type RemoteState
 } from '@bgpads/shared';
+import { randomUUID, timingSafeEqual } from 'crypto';
 import { app } from 'electron';
 import { createReadStream, existsSync, statSync } from 'fs';
 import { createServer } from 'http';
 import { extname, join, relative, resolve } from 'path';
-import { WebSocketServer } from 'ws';
+import { WebSocketServer, type WebSocket } from 'ws';
 
 interface Props {
-  onCommand: (command: RemoteCommand) => void;
-  onCommandRequest?: (request: RemoteCommandRequest) => Promise<RemoteCommandResponse>;
+  onCommandRequest: (request: RemoteCommandRequest) => Promise<RemoteCommandResponse>;
+  initialSecurity?: RemoteSecurityConfig;
+  onClientsChange?: (clients: RemoteClientInfo[]) => void;
 }
+
+interface TrackedClient {
+  id: string;
+  socket: WebSocket;
+  address: string;
+  userAgent: string;
+  connectedAt: number;
+  authenticated: boolean;
+}
+
+interface AuthRateLimitEntry {
+  failedAttempts: number;
+  lockoutUntil: number;
+}
+
+const MAX_FAILED_PIN_ATTEMPTS = 5;
+const PIN_LOCKOUT_MS = 15_000;
+const MAX_USER_AGENT_LENGTH = 200;
 
 const getRemoteDistPath = (): string => {
   if (app.isPackaged) {
@@ -34,10 +58,59 @@ const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json'
 };
 
-export const createRemoteControlServer = ({ onCommand, onCommandRequest }: Props) => {
+const normalizeRemoteAddress = (rawAddress: string | undefined): string => {
+  if (!rawAddress) return 'unknown';
+
+  const trimmed = rawAddress.trim();
+  if (!trimmed) return 'unknown';
+
+  if (trimmed.toLowerCase().startsWith('::ffff:')) {
+    return trimmed.slice('::ffff:'.length);
+  }
+
+  return trimmed;
+};
+
+const sanitizeUserAgent = (rawUserAgent: string | string[] | undefined): string => {
+  const value = Array.isArray(rawUserAgent) ? rawUserAgent[0] : rawUserAgent;
+  if (!value) return 'Unknown';
+
+  const cleaned = value
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1f\x7f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_USER_AGENT_LENGTH);
+
+  return cleaned || 'Unknown';
+};
+
+const normalizeSecurityConfig = (config?: RemoteSecurityConfig): RemoteSecurityConfig => ({
+  requirePin: Boolean(config?.requirePin),
+  pin: typeof config?.pin === 'string' ? config.pin.trim() : ''
+});
+
+const verifyPin = (candidatePin: string, expectedPin: string): boolean => {
+  const candidateBuf = Buffer.from(candidatePin.trim(), 'utf8');
+  const expectedBuf = Buffer.from(expectedPin, 'utf8');
+
+  if (candidateBuf.length !== expectedBuf.length) {
+    timingSafeEqual(expectedBuf, expectedBuf);
+    return false;
+  }
+
+  return timingSafeEqual(candidateBuf, expectedBuf);
+};
+
+export const createRemoteControlServer = ({
+  onCommandRequest,
+  initialSecurity,
+  onClientsChange
+}: Props) => {
   const remoteDistPath = getRemoteDistPath();
 
   const httpServer = createServer((request, response) => {
@@ -78,77 +151,219 @@ export const createRemoteControlServer = ({ onCommand, onCommandRequest }: Props
 
   let currentState: RemoteState | null = null;
   let lastSerializedState: string | null = null;
+  let securityConfig = normalizeSecurityConfig(initialSecurity);
 
-  server.on('connection', (socket) => {
-    console.log('[RemoteControl] Client connected');
+  const clients = new Map<string, TrackedClient>();
+  const authRateLimits = new Map<string, AuthRateLimitEntry>();
 
-    if (currentState) {
-      socket.send(serializeRemoteState(currentState));
+  const isPinRequired = (): boolean => securityConfig.requirePin && securityConfig.pin.length > 0;
+
+  const getConnectedClients = (): RemoteClientInfo[] =>
+    Array.from(clients.values(), ({ id, address, userAgent, connectedAt, authenticated }) => ({
+      id,
+      address,
+      userAgent,
+      connectedAt,
+      authenticated
+    }));
+
+  const notifyClientsChange = (): void => {
+    if (!onClientsChange) return;
+
+    try {
+      onClientsChange(getConnectedClients());
+    } catch (error) {
+      console.error('[RemoteControl] onClientsChange callback failed:', error);
+    }
+  };
+
+  const sendIfOpen = (socket: WebSocket, payload: string): void => {
+    if (socket.readyState === socket.OPEN) {
+      socket.send(payload);
+    }
+  };
+
+  const sendCurrentStateToClient = (socket: WebSocket): void => {
+    if (!currentState) return;
+    sendIfOpen(socket, lastSerializedState ?? serializeRemoteState(currentState));
+  };
+
+  const getRateLimitKey = (client: TrackedClient): string =>
+    client.address !== 'unknown' ? client.address : client.id;
+
+  const pruneExpiredRateLimits = (now: number): void => {
+    for (const [key, entry] of authRateLimits.entries()) {
+      if (entry.lockoutUntil > 0 && now >= entry.lockoutUntil && entry.failedAttempts === 0) {
+        authRateLimits.delete(key);
+      }
+    }
+  };
+
+  server.on('connection', (socket, request) => {
+    const client: TrackedClient = {
+      id: randomUUID(),
+      socket,
+      address: normalizeRemoteAddress(request.socket.remoteAddress),
+      userAgent: sanitizeUserAgent(request.headers['user-agent']),
+      connectedAt: Date.now(),
+      authenticated: !isPinRequired()
+    };
+
+    clients.set(client.id, client);
+    console.log(`[RemoteControl] Client connected (${client.id} @ ${client.address})`);
+    notifyClientsChange();
+
+    if (!client.authenticated) {
+      sendIfOpen(socket, serializeRemoteAuthChallenge({ type: 'auth.required' }));
+    } else {
+      sendCurrentStateToClient(socket);
     }
 
     socket.on('message', async (data) => {
       const message = data.toString();
 
+      const authRequest = parseRemoteAuthRequest(message);
+      if (authRequest) {
+        if (!isPinRequired()) {
+          const authChanged = !client.authenticated;
+          client.authenticated = true;
+          sendIfOpen(socket, serializeRemoteAuthResult({ type: 'auth.result', success: true }));
+          sendCurrentStateToClient(socket);
+          if (authChanged) {
+            notifyClientsChange();
+          }
+          return;
+        }
+
+        if (client.authenticated) {
+          sendIfOpen(socket, serializeRemoteAuthResult({ type: 'auth.result', success: true }));
+          return;
+        }
+
+        const now = Date.now();
+        pruneExpiredRateLimits(now);
+
+        const rateLimitKey = getRateLimitKey(client);
+        const existingEntry = authRateLimits.get(rateLimitKey);
+
+        if (existingEntry && now < existingEntry.lockoutUntil) {
+          sendIfOpen(
+            socket,
+            serializeRemoteAuthResult({
+              type: 'auth.result',
+              success: false,
+              error: {
+                code: 'TOO_MANY_ATTEMPTS',
+                message: 'Too many failed PIN attempts. Please wait 15 seconds.'
+              }
+            })
+          );
+          return;
+        }
+
+        if (verifyPin(authRequest.pin, securityConfig.pin)) {
+          authRateLimits.delete(rateLimitKey);
+          client.authenticated = true;
+          sendIfOpen(socket, serializeRemoteAuthResult({ type: 'auth.result', success: true }));
+          sendCurrentStateToClient(socket);
+          notifyClientsChange();
+          return;
+        }
+
+        const failedAttempts = (existingEntry?.failedAttempts ?? 0) + 1;
+        if (failedAttempts >= MAX_FAILED_PIN_ATTEMPTS) {
+          authRateLimits.set(rateLimitKey, {
+            failedAttempts: 0,
+            lockoutUntil: now + PIN_LOCKOUT_MS
+          });
+          sendIfOpen(
+            socket,
+            serializeRemoteAuthResult({
+              type: 'auth.result',
+              success: false,
+              error: {
+                code: 'TOO_MANY_ATTEMPTS',
+                message: 'Too many failed PIN attempts. Please wait 15 seconds.'
+              }
+            })
+          );
+          return;
+        }
+
+        authRateLimits.set(rateLimitKey, {
+          failedAttempts,
+          lockoutUntil: 0
+        });
+        sendIfOpen(
+          socket,
+          serializeRemoteAuthResult({
+            type: 'auth.result',
+            success: false,
+            error: {
+              code: 'INVALID_PIN',
+              message: 'Invalid PIN'
+            }
+          })
+        );
+        return;
+      }
+
       const request = parseRemoteCommandRequest(message);
 
-      if (request) {
-        let response: RemoteCommandResponse;
+      if (!request) {
+        console.warn('[RemoteControl] Invalid command request received');
+        return;
+      }
 
-        if (!onCommandRequest) {
-          response = {
+      if (!client.authenticated) {
+        sendIfOpen(
+          socket,
+          serializeRemoteCommandResponse({
             type: 'command.response',
             requestId: request.requestId,
             success: false,
             error: {
-              code: 'NOT_IMPLEMENTED',
-              message: 'Command acknowledgments are not available yet'
+              code: 'UNAUTHORIZED',
+              message: 'PIN authentication required'
             }
-          };
-        } else {
-          try {
-            response = await onCommandRequest(request);
-          } catch (error) {
-            console.error('[RemoteControl] Command failed:', error);
+          })
+        );
+        return;
+      }
 
-            response = {
-              type: 'command.response',
-              requestId: request.requestId,
-              success: false,
-              error: {
-                code: 'COMMAND_FAILED',
-                message: 'Failed to execute remote command'
-              }
-            };
+      let response: RemoteCommandResponse;
+
+      try {
+        response = await onCommandRequest(request);
+      } catch (error) {
+        console.error('[RemoteControl] Command failed:', error);
+
+        response = {
+          type: 'command.response',
+          requestId: request.requestId,
+          success: false,
+          error: {
+            code: 'COMMAND_FAILED',
+            message: 'Failed to execute remote command'
           }
-        }
+        };
+      }
 
-        // La respuesta debe corresponder a esta solicitud.
-        if (response.requestId !== request.requestId) {
-          console.error('[RemoteControl] Mismatched response ID');
-          return;
-        }
-
-        // Respondemos únicamente al cliente que envió el comando.
-        if (socket.readyState === socket.OPEN) {
-          socket.send(serializeRemoteCommandResponse(response));
-        }
-
+      // La respuesta debe corresponder a esta solicitud.
+      if (response.requestId !== request.requestId) {
+        console.error('[RemoteControl] Mismatched response ID');
         return;
       }
 
-      // Compatibilidad temporal con comandos anteriores.
-      const command = parseRemoteCommand(message);
-
-      if (!command) {
-        console.warn('[RemoteControl] Invalid command received');
-        return;
-      }
-
-      onCommand(command);
+      // Respondemos únicamente al cliente que envió el comando.
+      sendIfOpen(socket, serializeRemoteCommandResponse(response));
     });
 
     socket.on('close', () => {
-      console.log('[RemoteControl] Client disconnected');
+      console.log(`[RemoteControl] Client disconnected (${client.id})`);
+      if (clients.delete(client.id)) {
+        notifyClientsChange();
+      }
     });
   });
 
@@ -167,16 +382,85 @@ export const createRemoteControlServer = ({ onCommand, onCommandRequest }: Props
     currentState = state;
     lastSerializedState = message;
 
-    server.clients.forEach((client) => {
-      if (client.readyState === client.OPEN) {
-        client.send(message);
+    for (const client of clients.values()) {
+      if (client.authenticated) {
+        sendIfOpen(client.socket, message);
       }
-    });
+    }
+  };
+
+  const disconnectClient = (clientId: string): boolean => {
+    const client = clients.get(clientId);
+    if (!client) return false;
+
+    clients.delete(clientId);
+
+    if (
+      client.socket.readyState === client.socket.OPEN ||
+      client.socket.readyState === client.socket.CONNECTING
+    ) {
+      client.socket.close(REMOTE_DISCONNECT_BY_HOST_CODE, 'Disconnected by Desktop');
+    }
+
+    notifyClientsChange();
+    return true;
+  };
+
+  const setSecurityConfig = (config: RemoteSecurityConfig): void => {
+    const wasPinRequired = isPinRequired();
+    const previousPin = securityConfig.pin;
+
+    securityConfig = normalizeSecurityConfig(config);
+
+    const nowPinRequired = isPinRequired();
+
+    if (nowPinRequired && (!wasPinRequired || previousPin !== securityConfig.pin)) {
+      authRateLimits.clear();
+      const challengePayload = serializeRemoteAuthChallenge({ type: 'auth.required' });
+      let changed = false;
+
+      for (const client of clients.values()) {
+        if (client.authenticated) {
+          client.authenticated = false;
+          changed = true;
+        }
+        sendIfOpen(client.socket, challengePayload);
+      }
+
+      if (changed) {
+        notifyClientsChange();
+      }
+      return;
+    }
+
+    if (!nowPinRequired && wasPinRequired) {
+      authRateLimits.clear();
+      const successPayload = serializeRemoteAuthResult({ type: 'auth.result', success: true });
+      let changed = false;
+
+      for (const client of clients.values()) {
+        if (!client.authenticated) {
+          client.authenticated = true;
+          changed = true;
+          sendIfOpen(client.socket, successPayload);
+          sendCurrentStateToClient(client.socket);
+        }
+      }
+
+      if (changed) {
+        notifyClientsChange();
+      }
+    }
   };
 
   return {
     updateState,
+    getConnectedClients,
+    disconnectClient,
+    setSecurityConfig,
     close: () => {
+      clients.clear();
+      authRateLimits.clear();
       server.close();
       httpServer.close();
     }

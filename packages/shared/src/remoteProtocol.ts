@@ -1,10 +1,16 @@
 import type {
+  RemoteAuthChallenge,
+  RemoteAuthRequest,
+  RemoteAuthResult,
   RemoteCommand,
   RemoteCommandRequest,
   RemoteCommandResponse,
   RemoteState
 } from './remote.js';
 import {
+  isRemoteAuthChallenge,
+  isRemoteAuthRequest,
+  isRemoteAuthResult,
   isRemoteCommand,
   isRemoteCommandRequest,
   isRemoteCommandResponse,
@@ -54,3 +60,40 @@ export const serializeRemoteCommandRequest = (request: RemoteCommandRequest): st
   JSON.stringify(request);
 export const serializeRemoteCommandResponse = (response: RemoteCommandResponse): string =>
   JSON.stringify(response);
+
+export const parseRemoteAuthChallenge = (data: string): RemoteAuthChallenge | null => {
+  try {
+    const value: unknown = JSON.parse(data);
+
+    return isRemoteAuthChallenge(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+export const parseRemoteAuthRequest = (data: string): RemoteAuthRequest | null => {
+  try {
+    const value: unknown = JSON.parse(data);
+
+    return isRemoteAuthRequest(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+export const parseRemoteAuthResult = (data: string): RemoteAuthResult | null => {
+  try {
+    const value: unknown = JSON.parse(data);
+
+    return isRemoteAuthResult(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+export const serializeRemoteAuthChallenge = (challenge: RemoteAuthChallenge): string =>
+  JSON.stringify(challenge);
+export const serializeRemoteAuthRequest = (request: RemoteAuthRequest): string =>
+  JSON.stringify(request);
+export const serializeRemoteAuthResult = (result: RemoteAuthResult): string =>
+  JSON.stringify(result);

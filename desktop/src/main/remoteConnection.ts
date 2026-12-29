@@ -1,21 +1,41 @@
 import { REMOTE_CONTROL_PORT } from '@bgpads/shared';
 import { hostname } from 'os';
-import type { RemoteConnectionInfo } from '../types';
-import { getPreferredLanAddress } from './network';
+import type { RemoteConnectionOptions } from '../types';
+import { getPreferredLanAddress, getPreferredTailscaleAddress } from './network';
 
-export const getRemoteConnectionInfo = (): RemoteConnectionInfo | null => {
-  const networkAddress = getPreferredLanAddress();
-  if (!networkAddress) return null;
-
-  return {
-    host: networkAddress.address,
-    port: REMOTE_CONTROL_PORT,
-    interfaceName: networkAddress.name
-  };
+const getMdnsHostname = (): string => {
+  const cleanHost = hostname()
+    .trim()
+    .replace(/\.local\.?$/i, '');
+  return `${cleanHost}.local`;
 };
 
-export const createRemoteConnectionPayload = (): string => {
-  const localHostname = hostname();
+const buildHttpUrl = (host: string, port: number): string => {
+  return `http://${host}:${port}`;
+};
 
-  return `http://${localHostname}.local:${REMOTE_CONTROL_PORT}`;
+export const getRemoteConnectionOptions = (): RemoteConnectionOptions => {
+  const mdnsHostname = getMdnsHostname();
+  const lanAddress = getPreferredLanAddress();
+  const tailscaleAddress = getPreferredTailscaleAddress();
+
+  return {
+    port: REMOTE_CONTROL_PORT,
+    hostname: mdnsHostname,
+    wifi: lanAddress
+      ? {
+          ip: lanAddress.address,
+          interfaceName: lanAddress.name,
+          ipUrl: buildHttpUrl(lanAddress.address, REMOTE_CONTROL_PORT),
+          mdnsUrl: buildHttpUrl(mdnsHostname, REMOTE_CONTROL_PORT)
+        }
+      : null,
+    tailscale: tailscaleAddress
+      ? {
+          ip: tailscaleAddress.address,
+          interfaceName: tailscaleAddress.name,
+          ipUrl: buildHttpUrl(tailscaleAddress.address, REMOTE_CONTROL_PORT)
+        }
+      : null
+  };
 };

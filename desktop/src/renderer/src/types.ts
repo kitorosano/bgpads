@@ -1,4 +1,9 @@
-import { TonalPadKey } from '@bgpads/shared';
+import {
+  BeatAccentLevel,
+  MetronomePulseMode,
+  MetronomeSubdivision,
+  TonalPadKey
+} from '@bgpads/shared';
 import { Language, Theme } from 'src/types';
 
 export type FileSource = { type: 'file'; path: string };
@@ -15,6 +20,7 @@ export interface AudioTrack {
   volume: number;
   bpm: number;
   timeSignature: string;
+  loop?: boolean;
 }
 
 export interface AppConfig {
@@ -37,7 +43,11 @@ export interface AppConfig {
   metronomeDecay?: number;
   metronomeHarmonicCount?: number;
 
-  beatAccents?: number[]; // indices of beats to accent
+  beatAccents?: number[]; // derived legacy indices of accented beats (level >= 2)
+  beatAccentLevels?: BeatAccentLevel[];
+  metronomeSubdivision?: MetronomeSubdivision;
+  metronomePulseMode?: MetronomePulseMode;
+  metronomeGrouping?: number[];
   metronomeAccentFrequency?: number;
   metronomeAccentDecay?: number;
   metronomeAccentHarmonicCount?: number;

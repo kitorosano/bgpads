@@ -1,29 +1,84 @@
 import type { RemoteTrack, TonalPadKey } from '@bgpads/shared';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import { ConnectionScreen } from './components/ConnectionScreen';
+import { MetronomeControlSheet } from './components/MetronomeControlSheet';
+import { MetronomeFab } from './components/MetronomeFab';
 import { PadEditor } from './components/PadEditor';
 import { PadGrid } from './components/PadGrid';
 import { PlaybackHeader } from './components/PlaybackHeader';
 import { TonalPadPicker } from './components/TonalPadPicker';
+import { ERROR_FEEDBACK_DURATION_MS } from './constants';
+import { useI18n } from './hooks/useI18n';
 import { useRemoteConnection } from './hooks/useRemoteConnection';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
+import type { RemoteCommandResult } from './types';
 
 function App() {
-  const { status, remoteState, lastHost, connect, disconnect, sendCommand } = useRemoteConnection();
-  useScreenWakeLock(status === 'connected');
+  const { t } = useI18n();
+  const {
+    status,
+    remoteState,
+    lastHost,
+    authRequired,
+    authPending,
+    authError,
+    disconnectedByHost,
+    connect,
+    disconnect,
+    submitPin,
+    sendCommand
+  } = useRemoteConnection();
+  useScreenWakeLock(status === 'connected' && !authRequired && remoteState !== null);
 
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [isTonalPickerOpen, setIsTonalPickerOpen] = useState(false);
+  const [isMetronomeSheetOpen, setIsMetronomeSheetOpen] = useState(false);
+  const [commandError, setCommandError] = useState<string | null>(null);
+  const errorTimerRef = useRef<number | null>(null);
 
-  if (!remoteState) {
+  const dismissCommandError = useCallback(() => {
+    if (errorTimerRef.current !== null) {
+      window.clearTimeout(errorTimerRef.current);
+      errorTimerRef.current = null;
+    }
+
+    setCommandError(null);
+  }, []);
+
+  const showCommandError = useCallback((message: string) => {
+    if (errorTimerRef.current !== null) {
+      window.clearTimeout(errorTimerRef.current);
+    }
+
+    setCommandError(message);
+    errorTimerRef.current = window.setTimeout(() => {
+      errorTimerRef.current = null;
+      setCommandError(null);
+    }, ERROR_FEEDBACK_DURATION_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (errorTimerRef.current !== null) {
+        window.clearTimeout(errorTimerRef.current);
+      }
+    };
+  }, []);
+
+  if (!remoteState || authRequired) {
     return (
       <ConnectionScreen
         status={status}
         lastHost={lastHost}
+        authRequired={authRequired}
+        authPending={authPending}
+        authError={authError}
+        disconnectedByHost={disconnectedByHost}
         connect={connect}
         disconnect={disconnect}
+        submitPin={submitPin}
       />
     );
   }
@@ -32,44 +87,72 @@ function App() {
     setIsEditMode((previous) => !previous);
     setSelectedTrackId(null);
     setIsTonalPickerOpen(false);
+    setIsMetronomeSheetOpen(false);
+    dismissCommandError();
   };
 
-  const handleOnSave = (changes: Omit<RemoteTrack, 'id'>) => {
-    if (!selectedTrackId) return;
-
-    const sent = sendCommand({
+  const handleOnSave = async (
+    trackId: string,
+    changes: Omit<RemoteTrack, 'id'>
+  ): Promise<RemoteCommandResult> => {
+    const result = await sendCommand({
       type: 'track.update',
-      trackId: selectedTrackId,
+      trackId,
       changes
     });
 
-    if (sent) setSelectedTrackId(null);
+    if (result.ok) {
+      setSelectedTrackId((current) => (current === trackId ? null : current));
+    }
+
+    return result;
   };
 
-  const handleOnDelete = () => {
-    if (!selectedTrackId) return;
-
-    const sent = sendCommand({
+  const handleOnDelete = async (trackId: string): Promise<RemoteCommandResult> => {
+    const result = await sendCommand({
       type: 'track.delete',
-      trackId: selectedTrackId
+      trackId
     });
 
-    if (sent) setSelectedTrackId(null);
+    if (result.ok) {
+      setSelectedTrackId((current) => (current === trackId ? null : current));
+    }
+
+    return result;
   };
 
-  const handleAddTonalPad = (key: TonalPadKey) => {
-    if (status !== 'connected' || !remoteState.availableTonalKeys.includes(key)) return;
+  const handleAddTonalPad = async (key: TonalPadKey): Promise<RemoteCommandResult> => {
+    if (status !== 'connected') {
+      return {
+        ok: false,
+        code: 'DISCONNECTED',
+        message: t('errorDisconnected')
+      };
+    }
 
-    const sent = sendCommand({
+    if (!remoteState.availableTonalKeys.includes(key)) {
+      return {
+        ok: false,
+        code: 'TONAL_KEY_UNAVAILABLE',
+        message: t('errorTonalKeyUnavailable')
+      };
+    }
+
+    const result = await sendCommand({
       type: 'track.addTonal',
       key
     });
 
-    if (sent) setIsTonalPickerOpen(false);
+    if (result.ok) {
+      setIsTonalPickerOpen(false);
+    }
+
+    return result;
   };
 
   const selectedTrack = remoteState.tracks.find((track) => track.id === selectedTrackId) ?? null;
-  const activeTrack = remoteState.tracks.find((track) => track.id === remoteState.playingTrackId);
+  const activeTrack =
+    remoteState.tracks.find((track) => track.id === remoteState.playingTrackId) ?? null;
   const metronomeColor = activeTrack?.color;
 
   return (
@@ -81,11 +164,29 @@ function App() {
         currentBeat={remoteState.currentBeat}
         timeSignature={remoteState.timeSignature}
         beatAccents={remoteState.beatAccents}
+        beatAccentLevels={remoteState.beatAccentLevels}
+        metronomeGrouping={remoteState.metronomeGrouping}
+        metronomeSubdivision={remoteState.metronomeSubdivision}
+        metronomePulseMode={remoteState.metronomePulseMode}
         metronomeColor={metronomeColor}
         status={status}
-        sendCommand={sendCommand}
         onToggleEditMode={handleToggleEditMode}
+        onOpenMetronomeSheet={() => setIsMetronomeSheetOpen(true)}
       />
+
+      {commandError && (
+        <div className="app__error-banner" role="alert">
+          <span className="app__error-banner-text">{commandError}</span>
+          <button
+            type="button"
+            className="app__error-banner-dismiss"
+            onClick={dismissCommandError}
+            aria-label={t('dismissError')}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <PadGrid
         isEditMode={isEditMode}
@@ -98,8 +199,41 @@ function App() {
         currentTime={remoteState.currentTime}
         duration={remoteState.duration}
         sendCommand={sendCommand}
+        onCommandError={showCommandError}
         onSelectTrack={setSelectedTrackId}
       />
+
+      {!isEditMode && (
+        <MetronomeFab
+          isPlaying={remoteState.metronomePlaying}
+          currentBeat={remoteState.currentBeat}
+          beatAccents={remoteState.beatAccents}
+          beatAccentLevels={remoteState.beatAccentLevels}
+          activeColor={metronomeColor}
+          disabled={status !== 'connected'}
+          sendCommand={sendCommand}
+          onCommandError={showCommandError}
+        />
+      )}
+
+      {!isEditMode && isMetronomeSheetOpen && (
+        <MetronomeControlSheet
+          bpm={remoteState.bpm}
+          metronomePlaying={remoteState.metronomePlaying}
+          metronomeVolume={remoteState.metronomeVolume}
+          currentBeat={remoteState.currentBeat}
+          timeSignature={remoteState.timeSignature}
+          beatAccents={remoteState.beatAccents}
+          beatAccentLevels={remoteState.beatAccentLevels}
+          metronomeSubdivision={remoteState.metronomeSubdivision}
+          metronomePulseMode={remoteState.metronomePulseMode}
+          metronomeGrouping={remoteState.metronomeGrouping}
+          activeTrack={activeTrack}
+          disabled={status !== 'connected'}
+          sendCommand={sendCommand}
+          onClose={() => setIsMetronomeSheetOpen(false)}
+        />
+      )}
 
       {isEditMode && (
         <button
@@ -109,20 +243,22 @@ function App() {
           onClick={() => setIsTonalPickerOpen(true)}
         >
           <span aria-hidden="true">+</span>
-          Agregar pad tonal
+          {t('addTonalPad')}
         </button>
       )}
 
       {isEditMode && selectedTrack && (
         <PadEditor
+          key={selectedTrack.id}
           track={selectedTrack}
           isActive={
             selectedTrack.id === remoteState.playingTrackId ||
             selectedTrack.id === remoteState.fadingOutTrackId
           }
+          disabled={status !== 'connected'}
           onClose={() => setSelectedTrackId(null)}
-          onSave={handleOnSave}
-          onDelete={handleOnDelete}
+          onSave={(changes) => handleOnSave(selectedTrack.id, changes)}
+          onDelete={() => handleOnDelete(selectedTrack.id)}
         />
       )}
 

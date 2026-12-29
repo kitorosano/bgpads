@@ -1,11 +1,12 @@
 import type {
-  RemoteCommand,
+  RemoteClientInfo,
   RemoteCommandRequest,
   RemoteCommandResponse,
+  RemoteSecurityConfig,
   RemoteState
 } from '@bgpads/shared';
 import { ElectronAPI } from '@electron-toolkit/preload';
-import type { RemoteConnectionInfo, TonalPadBankValidation } from '../types';
+import type { RemoteConnectionOptions, TonalPadBankValidation } from '../types';
 
 declare global {
   interface Window {
@@ -25,20 +26,25 @@ declare global {
       validateTonalPadBank: (path: string) => Promise<TonalPadBankValidation>;
       resolveTonalPadPath: (directoryPath: string, key: string) => Promise<string>;
 
-      getRemoteConnectionInfo: () => Promise<RemoteConnectionInfo | null>;
-      getRemoteConnectionPayload: () => Promise<string | null>;
+      getRemoteConnectionOptions: () => Promise<RemoteConnectionOptions>;
+
+      getRemoteClients: () => Promise<RemoteClientInfo[]>;
+      disconnectRemoteClient: (clientId: string) => Promise<boolean>;
+      onRemoteClientsChanged: (callback: (clients: RemoteClientInfo[]) => void) => () => void;
+      getRemoteSecurity: () => Promise<RemoteSecurityConfig>;
+      setRemoteSecurity: (config: RemoteSecurityConfig) => Promise<RemoteSecurityConfig>;
 
       updateRemoteState: (state: RemoteState) => void;
 
       onMenuAddAudio: (callback: () => void) => () => void;
       onMenuClearPads: (callback: () => void) => () => void;
       onMenuOpenSettings: (callback: () => void) => () => void;
+      onMenuOpenRemote: (callback: () => void) => () => void;
       onMenuOpenAbout: (callback: () => void) => () => void;
 
       onMenuExportTracks: (callback: () => void) => () => void;
       onMenuImportTracks: (callback: () => void) => () => void;
 
-      onRemoteCommand: (callback: (command: RemoteCommand) => void) => () => void;
       onRemoteCommandRequest: (callback: (request: RemoteCommandRequest) => void) => () => void;
       sendRemoteCommandResponse: (response: RemoteCommandResponse) => void;
     };

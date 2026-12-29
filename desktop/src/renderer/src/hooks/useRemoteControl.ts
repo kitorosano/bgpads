@@ -1,4 +1,7 @@
 import type {
+  BeatAccentLevel,
+  MetronomePulseMode,
+  MetronomeSubdivision,
   RemoteCommand,
   RemoteCommandRequest,
   RemoteCommandResponse,
@@ -25,21 +28,36 @@ interface Props {
 
   bpm: number;
   metronomePlaying: boolean;
+  metronomeVolume: number;
   currentBeat: number;
   timeSignature: string;
   beatAccents: number[];
+  beatAccentLevels: BeatAccentLevel[];
+  metronomeSubdivision: MetronomeSubdivision;
+  metronomePulseMode: MetronomePulseMode;
+  metronomeGrouping: number[];
 
   playbackProgress: number;
   currentTime: number;
   duration: number;
 
   toggleMetronome: () => RemoteCommandHandlerResult;
+  setMetronomeBpm: (bpm: number) => RemoteCommandHandlerResult;
+  setMetronomeTimeSignature: (
+    timeSignature: string,
+    grouping?: number[]
+  ) => RemoteCommandHandlerResult;
+  setMetronomeBeatAccentLevels: (beatAccentLevels: BeatAccentLevel[]) => RemoteCommandHandlerResult;
+  setMetronomeSubdivision: (subdivision: MetronomeSubdivision) => RemoteCommandHandlerResult;
+  setMetronomePulseMode: (pulseMode: MetronomePulseMode) => RemoteCommandHandlerResult;
+  setMetronomeVolume: (volume: number) => RemoteCommandHandlerResult;
   playTrack: (trackId: string) => RemoteCommandHandlerResult;
   stopPlayback: () => RemoteCommandHandlerResult;
   updateRemoteTrack: (
     trackId: string,
     changes: Omit<RemoteTrack, 'id'>
   ) => RemoteCommandHandlerResult;
+  setRemoteTrackVolume: (trackId: string, volume: number) => RemoteCommandHandlerResult;
   reorderRemoteTracks: (sourceTrackId: string, targetTrackId: string) => RemoteCommandHandlerResult;
   deleteRemoteTrack: (trackId: string) => RemoteCommandHandlerResult;
   addRemoteTonalTrack: (key: TonalPadKey) => RemoteCommandHandlerResult;
@@ -55,16 +73,28 @@ export const useRemoteControl = ({
   fadeOutStartedAt,
   bpm,
   metronomePlaying,
+  metronomeVolume,
   currentBeat,
   timeSignature,
   beatAccents,
+  beatAccentLevels,
+  metronomeSubdivision,
+  metronomePulseMode,
+  metronomeGrouping,
   playbackProgress,
   currentTime,
   duration,
   toggleMetronome,
+  setMetronomeBpm,
+  setMetronomeTimeSignature,
+  setMetronomeBeatAccentLevels,
+  setMetronomeSubdivision,
+  setMetronomePulseMode,
+  setMetronomeVolume,
   playTrack,
   stopPlayback,
   updateRemoteTrack,
+  setRemoteTrackVolume,
   reorderRemoteTracks,
   deleteRemoteTrack,
   addRemoteTonalTrack
@@ -79,9 +109,16 @@ export const useRemoteControl = ({
   const commandHandlersRef = useRef({
     isReady,
     toggleMetronome,
+    setMetronomeBpm,
+    setMetronomeTimeSignature,
+    setMetronomeBeatAccentLevels,
+    setMetronomeSubdivision,
+    setMetronomePulseMode,
+    setMetronomeVolume,
     playTrack,
     stopPlayback,
     updateRemoteTrack,
+    setRemoteTrackVolume,
     reorderRemoteTracks,
     deleteRemoteTrack,
     addRemoteTonalTrack
@@ -90,9 +127,16 @@ export const useRemoteControl = ({
   commandHandlersRef.current = {
     isReady,
     toggleMetronome,
+    setMetronomeBpm,
+    setMetronomeTimeSignature,
+    setMetronomeBeatAccentLevels,
+    setMetronomeSubdivision,
+    setMetronomePulseMode,
+    setMetronomeVolume,
     playTrack,
     stopPlayback,
     updateRemoteTrack,
+    setRemoteTrackVolume,
     reorderRemoteTracks,
     deleteRemoteTrack,
     addRemoteTonalTrack
@@ -116,6 +160,24 @@ export const useRemoteControl = ({
         case 'metronome.toggle':
           return await handlers.toggleMetronome();
 
+        case 'metronome.setBpm':
+          return await handlers.setMetronomeBpm(command.bpm);
+
+        case 'metronome.setTimeSignature':
+          return await handlers.setMetronomeTimeSignature(command.timeSignature, command.grouping);
+
+        case 'metronome.setBeatAccentLevels':
+          return await handlers.setMetronomeBeatAccentLevels(command.beatAccentLevels);
+
+        case 'metronome.setSubdivision':
+          return await handlers.setMetronomeSubdivision(command.subdivision);
+
+        case 'metronome.setPulseMode':
+          return await handlers.setMetronomePulseMode(command.pulseMode);
+
+        case 'metronome.setVolume':
+          return await handlers.setMetronomeVolume(command.volume);
+
         case 'track.play':
           return await handlers.playTrack(command.trackId);
 
@@ -124,6 +186,9 @@ export const useRemoteControl = ({
 
         case 'track.update':
           return await handlers.updateRemoteTrack(command.trackId, command.changes);
+
+        case 'track.setVolume':
+          return await handlers.setRemoteTrackVolume(command.trackId, command.volume);
 
         case 'track.reorder':
           return await handlers.reorderRemoteTracks(command.sourceTrackId, command.targetTrackId);
@@ -183,16 +248,8 @@ export const useRemoteControl = ({
       void handleCommandRequest(request);
     });
 
-    // Compatibilidad temporal con comandos anteriores sin requestId.
-    const unsubscribeLegacy = window.api.onRemoteCommand((command) => {
-      void executeCommand(command).catch((error) => {
-        console.error('[RemoteControl] Failed to execute legacy command:', error);
-      });
-    });
-
     return () => {
       unsubscribeRequest();
-      unsubscribeLegacy();
     };
   }, []);
 
@@ -203,7 +260,8 @@ export const useRemoteControl = ({
         name: track.name,
         color: track.color,
         volume: track.volume,
-        bpm: track.bpm
+        bpm: track.bpm,
+        timeSignature: track.timeSignature
       })),
       playingTrackId,
       availableTonalKeys,
@@ -212,9 +270,14 @@ export const useRemoteControl = ({
       fadeOutStartedAt,
       bpm,
       metronomePlaying,
+      metronomeVolume,
       currentBeat,
       timeSignature,
       beatAccents,
+      beatAccentLevels,
+      metronomeSubdivision,
+      metronomePulseMode,
+      metronomeGrouping,
       playbackProgress,
       currentTime,
       duration
@@ -231,9 +294,14 @@ export const useRemoteControl = ({
       fadeOutStartedAt,
       bpm,
       metronomePlaying,
+      metronomeVolume,
       currentBeat,
       timeSignature,
       beatAccents,
+      beatAccentLevels,
+      metronomeSubdivision,
+      metronomePulseMode,
+      metronomeGrouping,
       duration
     });
 
@@ -278,9 +346,14 @@ export const useRemoteControl = ({
     fadeOutStartedAt,
     bpm,
     metronomePlaying,
+    metronomeVolume,
     currentBeat,
     timeSignature,
     beatAccents,
+    beatAccentLevels,
+    metronomeSubdivision,
+    metronomePulseMode,
+    metronomeGrouping,
     playbackProgress,
     currentTime,
     duration

@@ -1,79 +1,137 @@
-import { DEFAULT_BEAT_ACCENTS } from '../../../constants';
-import { useAppConfig } from '../hooks/useAppConfig';
+import {
+  BeatAccentLevel,
+  DEFAULT_METRONOME_PULSE_MODE,
+  DEFAULT_METRONOME_SUBDIVISION,
+  DEFAULT_TIME_SIGNATURE,
+  MetronomePulseMode,
+  MetronomeSubdivision,
+  parseTimeSignature,
+  resolveBpmUnit,
+  resolveMetronomeGrouping
+} from '@bgpads/shared';
+import { useI18n } from '@renderer/hooks/useI18n';
+import {
+  getPulseNoteGlyph,
+  getSubdivisionGlyph,
+  groupBeatIndices
+} from '@renderer/utils/metronomeUiUtils';
+import type { CSSProperties } from 'react';
+import { useMemo } from 'react';
 
 interface MetronomeIndicatorProps {
   isPlaying: boolean;
   currentBeat: number;
   activeColor?: string;
-  beatsPerBar?: number;
-  accents?: number[];
-  onToggleAccent?: (beatIndex: number) => void;
+  timeSignature?: string;
+  beatAccentLevels?: BeatAccentLevel[];
+  grouping?: number[];
+  subdivision?: MetronomeSubdivision;
+  pulseMode?: MetronomePulseMode;
+  onCycleAccent?: (beatIndex: number) => void;
 }
+
+const LED_STEPS = [1, 2, 3] as const;
 
 export const MetronomeIndicator = ({
   isPlaying,
   currentBeat,
   activeColor,
-  beatsPerBar = 4,
-  accents = DEFAULT_BEAT_ACCENTS,
-  onToggleAccent
+  timeSignature = DEFAULT_TIME_SIGNATURE,
+  beatAccentLevels,
+  grouping,
+  subdivision = DEFAULT_METRONOME_SUBDIVISION,
+  pulseMode = DEFAULT_METRONOME_PULSE_MODE,
+  onCycleAccent
 }: MetronomeIndicatorProps) => {
-  const { theme } = useAppConfig();
+  const { t } = useI18n();
 
-  // Create array of correct length
-  const beats = Array.from({ length: beatsPerBar }, (_, i) => i);
+  const parsedMeter = useMemo(() => parseTimeSignature(timeSignature), [timeSignature]);
+  const effectiveGrouping = useMemo(
+    () => resolveMetronomeGrouping(grouping, parsedMeter.timeSignature),
+    [grouping, parsedMeter.timeSignature]
+  );
+  const beatGroups = useMemo(
+    () => groupBeatIndices(parsedMeter.numerator, effectiveGrouping),
+    [parsedMeter.numerator, effectiveGrouping]
+  );
 
-  // Use activeColor if available, otherwise fallback to var(--accent-color)
-  const color = activeColor || 'var(--accent-color)';
+  const effectiveLevels =
+    beatAccentLevels && beatAccentLevels.length === parsedMeter.numerator
+      ? beatAccentLevels
+      : parsedMeter.defaultAccentLevels;
+
+  const resolvedUnit = resolveBpmUnit(parsedMeter.meterType, pulseMode);
+  const pulseGlyph = getPulseNoteGlyph(parsedMeter.denominator, resolvedUnit);
+  const subdivisionGlyph = getSubdivisionGlyph(parsedMeter.denominator, subdivision);
+
+  const showMeterBadge =
+    parsedMeter.timeSignature !== DEFAULT_TIME_SIGNATURE ||
+    subdivision !== DEFAULT_METRONOME_SUBDIVISION ||
+    resolvedUnit === 'dotted' ||
+    pulseMode !== DEFAULT_METRONOME_PULSE_MODE;
+
+  const color = activeColor || 'var(--primary)';
+
+  const getLevelLabel = (level: BeatAccentLevel): string => {
+    switch (level) {
+      case 0:
+        return t('beatLevelMute');
+      case 1:
+        return t('beatLevelNormal');
+      case 2:
+        return t('beatLevelSecondary');
+      case 3:
+        return t('beatLevelPrimary');
+    }
+  };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        gap: '1rem',
-        justifyContent: 'center',
-        padding: '1rem 0',
-        width: '100%',
-        pointerEvents: 'auto' // Re-enable pointer events for clicking
-      }}
-    >
-      {beats.map((beatIndex) => {
-        const isActive = isPlaying && currentBeat === beatIndex;
-        const isAccented = accents.includes(beatIndex);
+    <div className="metronome-indicator" style={{ '--metronome-color': color } as CSSProperties}>
+      <div className="metronome-indicator-groups">
+        {beatGroups.map((groupIndices, groupIdx) => (
+          <div key={groupIdx} className="metronome-indicator-group">
+            {groupIndices.map((beatIndex) => {
+              const level: BeatAccentLevel = effectiveLevels[beatIndex] ?? 1;
+              const isActive = isPlaying && currentBeat === beatIndex;
+              const label = `${t('beatLabel')} ${beatIndex + 1} - ${getLevelLabel(level)}`;
 
-        return (
-          <div
-            key={beatIndex}
-            onClick={() => onToggleAccent?.(beatIndex)}
-            style={{
-              width: '1.5rem',
-              height: '1.5rem',
-              borderRadius: isAccented ? '20%' : '50%', // Square-ish for accent? Or keep round but different border
-              backgroundColor: isActive
-                ? color
-                : isAccented
-                  ? theme === 'dark'
-                    ? '#555'
-                    : '#ccc' // Slightly lighter when accented but not active
-                  : theme === 'dark'
-                    ? '#333'
-                    : '#ddd',
-              boxShadow: isActive
-                ? `0 0 10px ${color}`
-                : isAccented
-                  ? theme === 'dark'
-                    ? '0 0 5px #777'
-                    : '0 0 5px #bbb' // Subtle glow for accent
-                  : 'none',
-              border: isAccented ? `2px solid ${color}` : '2px solid transparent',
-              transition:
-                'background-color 0.05s ease, box-shadow 0.05s ease, border-color 0.2s ease, border-radius 0.2s ease',
-              opacity: isActive ? 1 : 0.8,
-              cursor: 'pointer'
-            }}
-          />
-        );
-      })}
+              return (
+                <button
+                  key={beatIndex}
+                  type="button"
+                  className={`metronome-beat-slot level-${level} ${isActive ? 'active' : ''}`}
+                  onClick={() => onCycleAccent?.(beatIndex)}
+                  aria-label={label}
+                  title={label}
+                >
+                  {LED_STEPS.map((step) => (
+                    <span
+                      key={step}
+                      className={`metronome-led-step ${level >= step ? 'lit' : ''}`}
+                    />
+                  ))}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+
+      {showMeterBadge && (
+        <div className="metronome-meter-badge" aria-live="polite">
+          <span>{parsedMeter.timeSignature}</span>
+          <span className="metronome-meter-badge-sep">·</span>
+          <span>{pulseGlyph}</span>
+          {subdivision > 1 && (
+            <>
+              <span className="metronome-meter-badge-sep">·</span>
+              <span>
+                {subdivisionGlyph} {subdivision}×
+              </span>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -1,3 +1,20 @@
+import {
+  BeatAccentLevel,
+  buildAccentLevelsFromGroups,
+  DEFAULT_BPM,
+  DEFAULT_METRONOME_PULSE_MODE,
+  DEFAULT_METRONOME_SUBDIVISION,
+  deriveLegacyBeatAccents,
+  isValidBeatAccentLevels,
+  isValidPulseMode,
+  isValidSubdivision,
+  MetronomePulseMode,
+  MetronomeSubdivision,
+  migrateBeatAccentsToLevels,
+  parseTimeSignature,
+  resolveBeatAccentLevels,
+  resolveMetronomeGrouping
+} from '@bgpads/shared';
 import { AppConfig, AudioTrack } from '@renderer/types';
 import {
   type Dispatch,
@@ -8,10 +25,7 @@ import {
   useRef,
   useState
 } from 'react';
-
-import { DEFAULT_BPM } from '@bgpads/shared';
 import {
-  DEFAULT_BEAT_ACCENTS,
   DEFAULT_CROSSFADE_DURATION,
   DEFAULT_LANGUAGE,
   DEFAULT_METRONOME_ACCENT_DECAY,
@@ -32,6 +46,37 @@ interface AppConfigProviderProps {
   children: ReactNode;
 }
 
+const DEFAULT_PARSED_METER = parseTimeSignature(DEFAULT_METRONOME_TIME_SIGNATURE);
+
+const createDefaultConfig = (): AppConfig => {
+  const defaultAccentLevels = [...DEFAULT_PARSED_METER.defaultAccentLevels];
+  return {
+    theme: DEFAULT_THEME,
+    language: DEFAULT_LANGUAGE,
+    fadeOutDuration: DEFAULT_CROSSFADE_DURATION,
+    autoAssignPositionBasedShortcuts: false,
+    tracks: [],
+    tracksOutputDeviceId: 'default',
+    bpm: DEFAULT_BPM,
+    timeSignature: DEFAULT_PARSED_METER.timeSignature,
+    metronomeColor: DEFAULT_METRONOME_COLOR,
+    metronomeVolume: DEFAULT_METRONOME_VOLUME,
+    metronomeShortcut: null,
+    metronomeFrequency: DEFAULT_METRONOME_FREQUENCY,
+    metronomeDecay: DEFAULT_METRONOME_DECAY,
+    metronomeHarmonicCount: DEFAULT_METRONOME_HARMONIC_COUNT,
+    beatAccentLevels: defaultAccentLevels,
+    beatAccents: deriveLegacyBeatAccents(defaultAccentLevels),
+    metronomeSubdivision: DEFAULT_METRONOME_SUBDIVISION,
+    metronomePulseMode: DEFAULT_METRONOME_PULSE_MODE,
+    metronomeGrouping: [...DEFAULT_PARSED_METER.defaultGrouping],
+    metronomeAccentFrequency: DEFAULT_METRONOME_ACCENT_FREQUENCY,
+    metronomeAccentDecay: DEFAULT_METRONOME_ACCENT_DECAY,
+    metronomeAccentHarmonicCount: DEFAULT_METRONOME_ACCENT_HARMONIC_COUNT,
+    metronomeOutputDeviceId: 'default'
+  };
+};
+
 const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
@@ -44,7 +89,7 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
   const [tracksOutputDeviceId, setTracksOutputDeviceId] = useState<string>('default');
 
   const [bpm, setBpm] = useState(DEFAULT_BPM);
-  const [timeSignature, setTimeSignature] = useState<string>(DEFAULT_METRONOME_TIME_SIGNATURE);
+  const [timeSignature, setTimeSignature] = useState<string>(DEFAULT_PARSED_METER.timeSignature);
   const [metronomeColor, setMetronomeColor] = useState<string>(DEFAULT_METRONOME_COLOR);
   const [metronomeVolume, setMetronomeVolume] = useState(DEFAULT_METRONOME_VOLUME);
   const [metronomeShortcut, setMetronomeShortcut] = useState<string | null>(null);
@@ -54,7 +99,21 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     DEFAULT_METRONOME_HARMONIC_COUNT
   );
 
-  const [beatAccents, setBeatAccents] = useState<number[]>(DEFAULT_BEAT_ACCENTS);
+  const [beatAccentLevels, setBeatAccentLevels] = useState<BeatAccentLevel[]>(() => [
+    ...DEFAULT_PARSED_METER.defaultAccentLevels
+  ]);
+  const [beatAccents, setBeatAccents] = useState<number[]>(() =>
+    deriveLegacyBeatAccents(DEFAULT_PARSED_METER.defaultAccentLevels)
+  );
+  const [metronomeSubdivision, setMetronomeSubdivision] = useState<MetronomeSubdivision>(
+    DEFAULT_METRONOME_SUBDIVISION
+  );
+  const [metronomePulseMode, setMetronomePulseMode] = useState<MetronomePulseMode>(
+    DEFAULT_METRONOME_PULSE_MODE
+  );
+  const [metronomeGrouping, setMetronomeGrouping] = useState<number[]>(() => [
+    ...DEFAULT_PARSED_METER.defaultGrouping
+  ]);
   const [metronomeAccentFrequency, setMetronomeAccentFrequency] = useState(
     DEFAULT_METRONOME_ACCENT_FREQUENCY
   );
@@ -67,73 +126,113 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
   const configRef = useRef<AppConfig | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
+  const applyHydratedConfig = useCallback((rawConfig: AppConfig) => {
+    const parsedMeter = parseTimeSignature(
+      rawConfig.timeSignature || DEFAULT_METRONOME_TIME_SIGNATURE
+    );
+    const resolvedTimeSignature = parsedMeter.timeSignature;
+    const resolvedGrouping = resolveMetronomeGrouping(
+      rawConfig.metronomeGrouping,
+      resolvedTimeSignature
+    );
+    const resolvedAccentLevels = resolveBeatAccentLevels(
+      rawConfig.beatAccentLevels,
+      rawConfig.beatAccents,
+      resolvedTimeSignature
+    );
+    const resolvedLegacyAccents = deriveLegacyBeatAccents(resolvedAccentLevels);
+    const resolvedSubdivision: MetronomeSubdivision = isValidSubdivision(
+      rawConfig.metronomeSubdivision
+    )
+      ? rawConfig.metronomeSubdivision
+      : DEFAULT_METRONOME_SUBDIVISION;
+    const resolvedPulseMode: MetronomePulseMode = isValidPulseMode(rawConfig.metronomePulseMode)
+      ? rawConfig.metronomePulseMode
+      : DEFAULT_METRONOME_PULSE_MODE;
+
+    const normalizedConfig: AppConfig = {
+      ...rawConfig,
+      timeSignature: resolvedTimeSignature,
+      metronomeGrouping: resolvedGrouping,
+      beatAccentLevels: resolvedAccentLevels,
+      beatAccents: resolvedLegacyAccents,
+      metronomeSubdivision: resolvedSubdivision,
+      metronomePulseMode: resolvedPulseMode
+    };
+
+    configRef.current = normalizedConfig;
+
+    if (normalizedConfig.theme) {
+      setTheme(normalizedConfig.theme);
+    }
+    if (normalizedConfig.language) {
+      setLanguage(normalizedConfig.language);
+    }
+
+    if (normalizedConfig.fadeOutDuration !== undefined) {
+      setFadeOutDuration(normalizedConfig.fadeOutDuration);
+    }
+    if (normalizedConfig.autoAssignPositionBasedShortcuts !== undefined) {
+      setAutoAssignPositionBasedShortcuts(normalizedConfig.autoAssignPositionBasedShortcuts);
+    }
+    if (Array.isArray(normalizedConfig.tracks)) {
+      setTracks(normalizedConfig.tracks);
+    }
+    if (normalizedConfig.tracksOutputDeviceId) {
+      setTracksOutputDeviceId(normalizedConfig.tracksOutputDeviceId);
+    }
+    setTonalPadBankPath(normalizedConfig.tonalPadBankPath);
+
+    if (normalizedConfig.bpm) {
+      setBpm(normalizedConfig.bpm);
+    }
+    setTimeSignature(resolvedTimeSignature);
+    if (normalizedConfig.metronomeColor) {
+      setMetronomeColor(normalizedConfig.metronomeColor);
+    }
+    if (normalizedConfig.metronomeVolume !== undefined) {
+      setMetronomeVolume(normalizedConfig.metronomeVolume);
+    }
+    if (normalizedConfig.metronomeShortcut !== undefined) {
+      setMetronomeShortcut(normalizedConfig.metronomeShortcut);
+    }
+    if (normalizedConfig.metronomeFrequency !== undefined) {
+      setMetronomeFrequency(normalizedConfig.metronomeFrequency);
+    }
+    if (normalizedConfig.metronomeDecay !== undefined) {
+      setMetronomeDecay(normalizedConfig.metronomeDecay);
+    }
+    if (normalizedConfig.metronomeHarmonicCount !== undefined) {
+      setMetronomeHarmonicCount(normalizedConfig.metronomeHarmonicCount);
+    }
+
+    setBeatAccentLevels(resolvedAccentLevels);
+    setBeatAccents(resolvedLegacyAccents);
+    setMetronomeSubdivision(resolvedSubdivision);
+    setMetronomePulseMode(resolvedPulseMode);
+    setMetronomeGrouping(resolvedGrouping);
+
+    if (normalizedConfig.metronomeAccentFrequency !== undefined) {
+      setMetronomeAccentFrequency(normalizedConfig.metronomeAccentFrequency);
+    }
+    if (normalizedConfig.metronomeAccentDecay !== undefined) {
+      setMetronomeAccentDecay(normalizedConfig.metronomeAccentDecay);
+    }
+    if (normalizedConfig.metronomeAccentHarmonicCount !== undefined) {
+      setMetronomeAccentHarmonicCount(normalizedConfig.metronomeAccentHarmonicCount);
+    }
+    if (normalizedConfig.metronomeOutputDeviceId) {
+      setMetronomeOutputDeviceId(normalizedConfig.metronomeOutputDeviceId);
+    }
+  }, []);
+
   useEffect(() => {
     const init = async () => {
       const config = (await window.api.loadConfig()) as AppConfig | null;
       if (config) {
-        configRef.current = config;
-
-        if (config.theme) {
-          setTheme(config.theme);
-        }
-        if (config.language) {
-          setLanguage(config.language);
-        }
-
-        if (config.fadeOutDuration !== undefined) {
-          setFadeOutDuration(config.fadeOutDuration);
-        }
-        if (config.autoAssignPositionBasedShortcuts !== undefined) {
-          setAutoAssignPositionBasedShortcuts(config.autoAssignPositionBasedShortcuts);
-        }
-        if (Array.isArray(config.tracks)) {
-          setTracks(config.tracks);
-        }
-        if (config.tracksOutputDeviceId) {
-          setTracksOutputDeviceId(config.tracksOutputDeviceId);
-        }
-        setTonalPadBankPath(config.tonalPadBankPath);
-
-        if (config.bpm) {
-          setBpm(config.bpm);
-        }
-        if (config.timeSignature) {
-          setTimeSignature(config.timeSignature);
-        }
-        if (config.metronomeColor) {
-          setMetronomeColor(config.metronomeColor);
-        }
-        if (config.metronomeVolume !== undefined) {
-          setMetronomeVolume(config.metronomeVolume);
-        }
-        if (config.metronomeShortcut !== undefined) {
-          setMetronomeShortcut(config.metronomeShortcut);
-        }
-        if (config.metronomeFrequency !== undefined) {
-          setMetronomeFrequency(config.metronomeFrequency);
-        }
-        if (config.metronomeDecay !== undefined) {
-          setMetronomeDecay(config.metronomeDecay);
-        }
-        if (config.metronomeHarmonicCount !== undefined) {
-          setMetronomeHarmonicCount(config.metronomeHarmonicCount);
-        }
-
-        if (config.beatAccents) {
-          setBeatAccents(config.beatAccents);
-        }
-        if (config.metronomeAccentFrequency !== undefined) {
-          setMetronomeAccentFrequency(config.metronomeAccentFrequency);
-        }
-        if (config.metronomeAccentDecay !== undefined) {
-          setMetronomeAccentDecay(config.metronomeAccentDecay);
-        }
-        if (config.metronomeAccentHarmonicCount !== undefined) {
-          setMetronomeAccentHarmonicCount(config.metronomeAccentHarmonicCount);
-        }
-        if (config.metronomeOutputDeviceId) {
-          setMetronomeOutputDeviceId(config.metronomeOutputDeviceId);
-        }
+        applyHydratedConfig(config);
+      } else {
+        configRef.current = createDefaultConfig();
       }
       setIsLoading(false);
     };
@@ -142,77 +241,15 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     // Listen for settings changes from other windows
     const removeSettingsChangedListener = window.electron.ipcRenderer.on(
       'settings-changed',
-      (_event, newConfig) => {
-        configRef.current = newConfig;
-
-        if (newConfig.theme) {
-          setTheme(newConfig.theme);
-        }
-        if (newConfig.language) {
-          setLanguage(newConfig.language);
-        }
-
-        if (newConfig.fadeOutDuration !== undefined) {
-          setFadeOutDuration(newConfig.fadeOutDuration);
-        }
-        if (newConfig.autoAssignPositionBasedShortcuts !== undefined) {
-          setAutoAssignPositionBasedShortcuts(newConfig.autoAssignPositionBasedShortcuts);
-        }
-        if (Array.isArray(newConfig.tracks)) {
-          setTracks(newConfig.tracks);
-        }
-        if (newConfig.tracksOutputDeviceId) {
-          setTracksOutputDeviceId(newConfig.tracksOutputDeviceId);
-        }
-        setTonalPadBankPath(newConfig.tonalPadBankPath);
-
-        if (newConfig.bpm) {
-          setBpm(newConfig.bpm);
-        }
-        if (newConfig.timeSignature) {
-          setTimeSignature(newConfig.timeSignature);
-        }
-        if (newConfig.metronomeColor) {
-          setMetronomeColor(newConfig.metronomeColor);
-        }
-        if (newConfig.metronomeVolume !== undefined) {
-          setMetronomeVolume(newConfig.metronomeVolume);
-        }
-        if (newConfig.metronomeShortcut !== undefined) {
-          setMetronomeShortcut(newConfig.metronomeShortcut);
-        }
-        if (newConfig.metronomeFrequency !== undefined) {
-          setMetronomeFrequency(newConfig.metronomeFrequency);
-        }
-        if (newConfig.metronomeDecay !== undefined) {
-          setMetronomeDecay(newConfig.metronomeDecay);
-        }
-        if (newConfig.metronomeHarmonicCount !== undefined) {
-          setMetronomeHarmonicCount(newConfig.metronomeHarmonicCount);
-        }
-
-        if (newConfig.beatAccents) {
-          setBeatAccents(newConfig.beatAccents);
-        }
-        if (newConfig.metronomeAccentFrequency !== undefined) {
-          setMetronomeAccentFrequency(newConfig.metronomeAccentFrequency);
-        }
-        if (newConfig.metronomeAccentDecay !== undefined) {
-          setMetronomeAccentDecay(newConfig.metronomeAccentDecay);
-        }
-        if (newConfig.metronomeAccentHarmonicCount !== undefined) {
-          setMetronomeAccentHarmonicCount(newConfig.metronomeAccentHarmonicCount);
-        }
-        if (newConfig.metronomeOutputDeviceId) {
-          setMetronomeOutputDeviceId(newConfig.metronomeOutputDeviceId);
-        }
+      (_event, newConfig: AppConfig) => {
+        applyHydratedConfig(newConfig);
       }
     );
 
     return () => {
       removeSettingsChangedListener?.();
     };
-  }, []);
+  }, [applyHydratedConfig]);
 
   // Apply theme globally
   useEffect(() => {
@@ -220,77 +257,177 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
   }, [theme]);
 
   const updateConfig = useCallback(async (updates: Partial<AppConfig>): Promise<void> => {
-    if (!configRef.current) return;
+    if (!configRef.current) {
+      configRef.current = createDefaultConfig();
+    }
+
+    const prevConfig = configRef.current;
+    const prevMeter = parseTimeSignature(
+      prevConfig.timeSignature || DEFAULT_METRONOME_TIME_SIGNATURE
+    );
+
+    const normalizedUpdates: Partial<AppConfig> = { ...updates };
+
+    const targetMeter =
+      updates.timeSignature !== undefined ? parseTimeSignature(updates.timeSignature) : prevMeter;
+    const meterChanged = targetMeter.timeSignature !== prevMeter.timeSignature;
+
+    if (updates.timeSignature !== undefined) {
+      normalizedUpdates.timeSignature = targetMeter.timeSignature;
+
+      const nextGrouping =
+        updates.metronomeGrouping !== undefined
+          ? resolveMetronomeGrouping(updates.metronomeGrouping, targetMeter.timeSignature)
+          : meterChanged
+            ? [...targetMeter.defaultGrouping]
+            : resolveMetronomeGrouping(prevConfig.metronomeGrouping, targetMeter.timeSignature);
+
+      normalizedUpdates.metronomeGrouping = nextGrouping;
+
+      let nextAccentLevels: BeatAccentLevel[];
+      if (
+        updates.beatAccentLevels !== undefined &&
+        isValidBeatAccentLevels(updates.beatAccentLevels, targetMeter.numerator)
+      ) {
+        nextAccentLevels = [...updates.beatAccentLevels];
+      } else if (meterChanged || updates.metronomeGrouping !== undefined) {
+        nextAccentLevels = buildAccentLevelsFromGroups(nextGrouping);
+      } else {
+        nextAccentLevels = resolveBeatAccentLevels(
+          prevConfig.beatAccentLevels,
+          prevConfig.beatAccents,
+          targetMeter.timeSignature
+        );
+      }
+
+      normalizedUpdates.beatAccentLevels = nextAccentLevels;
+      normalizedUpdates.beatAccents = deriveLegacyBeatAccents(nextAccentLevels);
+    } else if (updates.metronomeGrouping !== undefined) {
+      const nextGrouping = resolveMetronomeGrouping(
+        updates.metronomeGrouping,
+        targetMeter.timeSignature
+      );
+      normalizedUpdates.metronomeGrouping = nextGrouping;
+
+      const nextAccentLevels =
+        updates.beatAccentLevels !== undefined &&
+        isValidBeatAccentLevels(updates.beatAccentLevels, targetMeter.numerator)
+          ? [...updates.beatAccentLevels]
+          : buildAccentLevelsFromGroups(nextGrouping);
+
+      normalizedUpdates.beatAccentLevels = nextAccentLevels;
+      normalizedUpdates.beatAccents = deriveLegacyBeatAccents(nextAccentLevels);
+    } else if (updates.beatAccentLevels !== undefined) {
+      const nextAccentLevels = resolveBeatAccentLevels(
+        updates.beatAccentLevels,
+        prevConfig.beatAccents,
+        targetMeter.timeSignature
+      );
+      normalizedUpdates.beatAccentLevels = nextAccentLevels;
+      normalizedUpdates.beatAccents = deriveLegacyBeatAccents(nextAccentLevels);
+    } else if (updates.beatAccents !== undefined) {
+      const nextAccentLevels = migrateBeatAccentsToLevels(
+        updates.beatAccents,
+        targetMeter.timeSignature
+      );
+      normalizedUpdates.beatAccentLevels = nextAccentLevels;
+      normalizedUpdates.beatAccents = deriveLegacyBeatAccents(nextAccentLevels);
+    }
+
+    if (updates.metronomeSubdivision !== undefined) {
+      normalizedUpdates.metronomeSubdivision = isValidSubdivision(updates.metronomeSubdivision)
+        ? updates.metronomeSubdivision
+        : DEFAULT_METRONOME_SUBDIVISION;
+    }
+
+    if (updates.metronomePulseMode !== undefined) {
+      normalizedUpdates.metronomePulseMode = isValidPulseMode(updates.metronomePulseMode)
+        ? updates.metronomePulseMode
+        : DEFAULT_METRONOME_PULSE_MODE;
+    }
 
     const newConfig: AppConfig = {
-      ...configRef.current,
-      ...updates
+      ...prevConfig,
+      ...normalizedUpdates
     };
     configRef.current = newConfig;
 
-    if (updates.theme !== undefined) {
-      setTheme(updates.theme);
+    if (normalizedUpdates.theme !== undefined) {
+      setTheme(normalizedUpdates.theme);
     }
-    if (updates.language !== undefined) {
-      setLanguage(updates.language);
-    }
-
-    if (updates.fadeOutDuration !== undefined) {
-      setFadeOutDuration(updates.fadeOutDuration);
-    }
-    if (updates.autoAssignPositionBasedShortcuts !== undefined) {
-      setAutoAssignPositionBasedShortcuts(updates.autoAssignPositionBasedShortcuts);
-    }
-    if (updates.tracks !== undefined) {
-      setTracks(updates.tracks);
-    }
-    if (updates.tracksOutputDeviceId !== undefined) {
-      setTracksOutputDeviceId(updates.tracksOutputDeviceId);
-    }
-    if ('tonalPadBankPath' in updates) {
-      setTonalPadBankPath(updates.tonalPadBankPath);
+    if (normalizedUpdates.language !== undefined) {
+      setLanguage(normalizedUpdates.language);
     }
 
-    if (updates.bpm !== undefined) {
-      setBpm(updates.bpm);
+    if (normalizedUpdates.fadeOutDuration !== undefined) {
+      setFadeOutDuration(normalizedUpdates.fadeOutDuration);
     }
-    if (updates.timeSignature !== undefined) {
-      setTimeSignature(updates.timeSignature);
+    if (normalizedUpdates.autoAssignPositionBasedShortcuts !== undefined) {
+      setAutoAssignPositionBasedShortcuts(normalizedUpdates.autoAssignPositionBasedShortcuts);
     }
-    if (updates.metronomeColor !== undefined) {
-      setMetronomeColor(updates.metronomeColor);
+    if (normalizedUpdates.tracks !== undefined) {
+      setTracks(normalizedUpdates.tracks);
     }
-    if (updates.metronomeVolume !== undefined) {
-      setMetronomeVolume(updates.metronomeVolume);
+    if (normalizedUpdates.tracksOutputDeviceId !== undefined) {
+      setTracksOutputDeviceId(normalizedUpdates.tracksOutputDeviceId);
     }
-    if (updates.metronomeShortcut !== undefined) {
-      setMetronomeShortcut(updates.metronomeShortcut);
-    }
-    if (updates.metronomeFrequency !== undefined) {
-      setMetronomeFrequency(updates.metronomeFrequency);
-    }
-    if (updates.metronomeDecay !== undefined) {
-      setMetronomeDecay(updates.metronomeDecay);
-    }
-    if (updates.metronomeHarmonicCount !== undefined) {
-      setMetronomeHarmonicCount(updates.metronomeHarmonicCount);
+    if ('tonalPadBankPath' in normalizedUpdates) {
+      setTonalPadBankPath(normalizedUpdates.tonalPadBankPath);
     }
 
-    if (updates.beatAccents !== undefined) {
-      setBeatAccents(updates.beatAccents);
+    if (normalizedUpdates.bpm !== undefined) {
+      setBpm(normalizedUpdates.bpm);
     }
-    if (updates.metronomeAccentFrequency !== undefined) {
-      setMetronomeAccentFrequency(updates.metronomeAccentFrequency);
+    if (normalizedUpdates.timeSignature !== undefined) {
+      setTimeSignature(normalizedUpdates.timeSignature);
     }
-    if (updates.metronomeAccentDecay !== undefined) {
-      setMetronomeAccentDecay(updates.metronomeAccentDecay);
+    if (normalizedUpdates.metronomeColor !== undefined) {
+      setMetronomeColor(normalizedUpdates.metronomeColor);
     }
-    if (updates.metronomeAccentHarmonicCount !== undefined) {
-      setMetronomeAccentHarmonicCount(updates.metronomeAccentHarmonicCount);
+    if (normalizedUpdates.metronomeVolume !== undefined) {
+      setMetronomeVolume(normalizedUpdates.metronomeVolume);
     }
-    if (updates.metronomeOutputDeviceId !== undefined) {
-      setMetronomeOutputDeviceId(updates.metronomeOutputDeviceId);
+    if (normalizedUpdates.metronomeShortcut !== undefined) {
+      setMetronomeShortcut(normalizedUpdates.metronomeShortcut);
     }
+    if (normalizedUpdates.metronomeFrequency !== undefined) {
+      setMetronomeFrequency(normalizedUpdates.metronomeFrequency);
+    }
+    if (normalizedUpdates.metronomeDecay !== undefined) {
+      setMetronomeDecay(normalizedUpdates.metronomeDecay);
+    }
+    if (normalizedUpdates.metronomeHarmonicCount !== undefined) {
+      setMetronomeHarmonicCount(normalizedUpdates.metronomeHarmonicCount);
+    }
+
+    if (normalizedUpdates.beatAccentLevels !== undefined) {
+      setBeatAccentLevels(normalizedUpdates.beatAccentLevels);
+    }
+    if (normalizedUpdates.beatAccents !== undefined) {
+      setBeatAccents(normalizedUpdates.beatAccents);
+    }
+    if (normalizedUpdates.metronomeSubdivision !== undefined) {
+      setMetronomeSubdivision(normalizedUpdates.metronomeSubdivision);
+    }
+    if (normalizedUpdates.metronomePulseMode !== undefined) {
+      setMetronomePulseMode(normalizedUpdates.metronomePulseMode);
+    }
+    if (normalizedUpdates.metronomeGrouping !== undefined) {
+      setMetronomeGrouping(normalizedUpdates.metronomeGrouping);
+    }
+    if (normalizedUpdates.metronomeAccentFrequency !== undefined) {
+      setMetronomeAccentFrequency(normalizedUpdates.metronomeAccentFrequency);
+    }
+    if (normalizedUpdates.metronomeAccentDecay !== undefined) {
+      setMetronomeAccentDecay(normalizedUpdates.metronomeAccentDecay);
+    }
+    if (normalizedUpdates.metronomeAccentHarmonicCount !== undefined) {
+      setMetronomeAccentHarmonicCount(normalizedUpdates.metronomeAccentHarmonicCount);
+    }
+    if (normalizedUpdates.metronomeOutputDeviceId !== undefined) {
+      setMetronomeOutputDeviceId(normalizedUpdates.metronomeOutputDeviceId);
+    }
+
     // Serializamos las escrituras para que nunca puedan terminar fuera de orden.
     const snapshot = newConfig;
 
@@ -341,6 +478,10 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     metronomeHarmonicCount,
 
     beatAccents,
+    beatAccentLevels,
+    metronomeSubdivision,
+    metronomePulseMode,
+    metronomeGrouping,
     metronomeAccentFrequency,
     metronomeAccentDecay,
     metronomeAccentHarmonicCount,
@@ -367,6 +508,10 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     setMetronomeHarmonicCount: (h) => updateConfig({ metronomeHarmonicCount: h }),
 
     setBeatAccents: (a) => updateConfig({ beatAccents: a }),
+    setBeatAccentLevels: (levels) => updateConfig({ beatAccentLevels: levels }),
+    setMetronomeSubdivision: (subdivision) => updateConfig({ metronomeSubdivision: subdivision }),
+    setMetronomePulseMode: (pulseMode) => updateConfig({ metronomePulseMode: pulseMode }),
+    setMetronomeGrouping: (grouping) => updateConfig({ metronomeGrouping: grouping }),
     setMetronomeAccentFrequency: (f) => updateConfig({ metronomeAccentFrequency: f }),
     setMetronomeAccentDecay: (d) => updateConfig({ metronomeAccentDecay: d }),
     setMetronomeAccentHarmonicCount: (h) => updateConfig({ metronomeAccentHarmonicCount: h }),

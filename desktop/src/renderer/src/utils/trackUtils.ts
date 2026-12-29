@@ -14,7 +14,7 @@ export const getRandomColor = () => {
 
 export const getFileNameWithoutExtension = (filePath: string): string => {
   const fileName = filePath.split(/[/\\]/).pop() || '';
-  return fileName.replace(/\.mp3$/i, '');
+  return fileName.replace(/\.(mp3|wav|ogg|flac|m4a)$/i, '');
 };
 
 export const createTrack = (name: string, source: AudioTrack['source']): AudioTrack => ({
@@ -26,7 +26,8 @@ export const createTrack = (name: string, source: AudioTrack['source']): AudioTr
   color: getRandomColor(),
   volume: DEFAULT_TRACK_VOLUME,
   bpm: DEFAULT_BPM,
-  timeSignature: DEFAULT_METRONOME_TIME_SIGNATURE
+  timeSignature: DEFAULT_METRONOME_TIME_SIGNATURE,
+  loop: false
 });
 
 export const createTrackFromPath = (path: string): AudioTrack =>

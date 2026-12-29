@@ -1,5 +1,23 @@
-import type { RemoteCommand, RemoteCommandRequest, RemoteCommandResponse } from './remote.js';
 import {
+  isValidBeatAccentLevels,
+  isValidGrouping,
+  isValidMetronomeVolume,
+  isValidPulseMode,
+  isValidSubdivision,
+  isValidTimeSignature,
+  parseTimeSignature
+} from './metronome.js';
+import type {
+  RemoteAuthChallenge,
+  RemoteAuthRequest,
+  RemoteAuthResult,
+  RemoteCommand,
+  RemoteCommandRequest,
+  RemoteCommandResponse,
+  RemoteState
+} from './remote.js';
+import {
+  isValidBeatAccents,
   isValidBpm,
   isValidColor,
   isValidNumber,
@@ -10,12 +28,12 @@ import {
   isValidVolume
 } from './validation.js';
 
-import type { RemoteState } from './remote.js';
-
 export const isRemoteState = (state: unknown): state is RemoteState => {
   if (!isValidObject(state)) return false;
+  if (!isValidTimeSignature(state.timeSignature)) return false;
 
-  // TODO: refactor this ?
+  const parsedMeter = parseTimeSignature(state.timeSignature);
+
   return (
     Array.isArray(state.tracks) &&
     state.tracks.every(isValidTrack) &&
@@ -27,10 +45,13 @@ export const isRemoteState = (state: unknown): state is RemoteState => {
     (state.fadeOutStartedAt === null || isValidNumber(state.fadeOutStartedAt)) &&
     isValidBpm(state.bpm) &&
     typeof state.metronomePlaying === 'boolean' &&
+    isValidMetronomeVolume(state.metronomeVolume) &&
     Number.isInteger(state.currentBeat) &&
-    typeof state.timeSignature === 'string' &&
-    Array.isArray(state.beatAccents) &&
-    state.beatAccents.every(isValidNumber) &&
+    isValidBeatAccents(state.beatAccents) &&
+    isValidBeatAccentLevels(state.beatAccentLevels, parsedMeter.numerator) &&
+    isValidSubdivision(state.metronomeSubdivision) &&
+    isValidPulseMode(state.metronomePulseMode) &&
+    isValidGrouping(state.metronomeGrouping, parsedMeter.numerator) &&
     isValidNumber(state.playbackProgress) &&
     isValidNumber(state.currentTime) &&
     isValidNumber(state.duration)
@@ -44,6 +65,34 @@ export const isRemoteCommand = (command: unknown): command is RemoteCommand => {
     case 'metronome.toggle':
       return true;
 
+    case 'metronome.setBpm':
+      return isValidBpm(command.bpm);
+
+    case 'metronome.setTimeSignature': {
+      if (!isValidTimeSignature(command.timeSignature)) {
+        return false;
+      }
+
+      if (command.grouping === undefined) {
+        return true;
+      }
+
+      const parsedMeter = parseTimeSignature(command.timeSignature);
+      return isValidGrouping(command.grouping, parsedMeter.numerator);
+    }
+
+    case 'metronome.setBeatAccentLevels':
+      return isValidBeatAccentLevels(command.beatAccentLevels);
+
+    case 'metronome.setSubdivision':
+      return isValidSubdivision(command.subdivision);
+
+    case 'metronome.setPulseMode':
+      return isValidPulseMode(command.pulseMode);
+
+    case 'metronome.setVolume':
+      return isValidMetronomeVolume(command.volume);
+
     case 'track.play':
       return isValidText(command.trackId);
 
@@ -51,23 +100,23 @@ export const isRemoteCommand = (command: unknown): command is RemoteCommand => {
       return true;
 
     case 'track.update': {
-      if (
-        typeof command.trackId !== 'string' ||
-        typeof command.changes !== 'object' ||
-        command.changes === null
-      ) {
+      if (!isValidText(command.trackId) || !isValidObject(command.changes)) {
         return false;
       }
 
-      const changes = command.changes as Record<string, unknown>;
+      const { changes } = command;
 
       return (
         isValidText(changes.name) &&
         isValidColor(changes.color) &&
         isValidVolume(changes.volume) &&
-        isValidBpm(changes.bpm)
+        isValidBpm(changes.bpm) &&
+        (changes.timeSignature === undefined || isValidTimeSignature(changes.timeSignature))
       );
     }
+
+    case 'track.setVolume':
+      return isValidText(command.trackId) && isValidVolume(command.volume);
 
     case 'track.reorder':
       return (
@@ -92,8 +141,7 @@ export const isRemoteCommandRequest = (request: unknown): request is RemoteComma
 
   return (
     request.type === 'command.request' &&
-    typeof request.requestId === 'string' &&
-    request.requestId.trim().length > 0 &&
+    isValidText(request.requestId) &&
     isRemoteCommand(request.command)
   );
 };
@@ -101,31 +149,47 @@ export const isRemoteCommandRequest = (request: unknown): request is RemoteComma
 export const isRemoteCommandResponse = (response: unknown): response is RemoteCommandResponse => {
   if (!isValidObject(response)) return false;
 
-  if (
-    response.type !== 'command.response' ||
-    typeof response.requestId !== 'string' ||
-    response.requestId.trim().length === 0
-  ) {
+  if (response.type !== 'command.response' || !isValidText(response.requestId)) {
     return false;
   }
 
   if (response.success === true) return true;
   if (response.success !== false) return false;
 
-  if (
-    typeof response.error !== 'object' ||
-    response.error === null ||
-    Array.isArray(response.error)
-  ) {
+  if (!isValidObject(response.error)) {
     return false;
   }
 
-  const error = response.error as Record<string, unknown>;
+  return isValidText(response.error.code) && isValidText(response.error.message);
+};
 
-  return (
-    typeof error.code === 'string' &&
-    error.code.trim().length > 0 &&
-    typeof error.message === 'string' &&
-    error.message.trim().length > 0
-  );
+export const isRemoteAuthChallenge = (
+  challenge: unknown
+): challenge is RemoteAuthChallenge => {
+  if (!isValidObject(challenge)) return false;
+
+  return challenge.type === 'auth.required';
+};
+
+export const isRemoteAuthRequest = (request: unknown): request is RemoteAuthRequest => {
+  if (!isValidObject(request)) return false;
+
+  return request.type === 'auth.pin' && isValidText(request.pin);
+};
+
+export const isRemoteAuthResult = (result: unknown): result is RemoteAuthResult => {
+  if (!isValidObject(result)) return false;
+
+  if (result.type !== 'auth.result') {
+    return false;
+  }
+
+  if (result.success === true) return true;
+  if (result.success !== false) return false;
+
+  if (!isValidObject(result.error)) {
+    return false;
+  }
+
+  return isValidText(result.error.code) && isValidText(result.error.message);
 };

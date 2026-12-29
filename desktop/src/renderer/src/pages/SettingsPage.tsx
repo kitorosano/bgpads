@@ -1,11 +1,23 @@
 import { useAppConfig } from '@renderer/hooks/useAppConfig';
 import { useAudioDevices } from '@renderer/hooks/useAudioDevices';
 import { useI18n } from '@renderer/hooks/useI18n';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MetronomeSettingsSection } from './MetronomeSettingsPage';
 import { PadSettingsSection } from './PadSettingsPage';
 
-export const SettingsPage = () => {
+export type SettingsTab = 'preferences' | 'pad' | 'metronome';
+
+interface SettingsPageProps {
+  activeTab?: SettingsTab;
+  onTabChange?: (tab: SettingsTab) => void;
+  onShortcutRecordingChange?: (isRecording: boolean) => void;
+}
+
+export const SettingsPage = ({
+  activeTab: controlledTab,
+  onTabChange,
+  onShortcutRecordingChange
+}: SettingsPageProps) => {
   const {
     theme,
     language,
@@ -18,7 +30,24 @@ export const SettingsPage = () => {
   } = useAppConfig();
   const { t } = useI18n();
   const devices = useAudioDevices();
-  const [activeTab, setActiveTab] = useState<'preferences' | 'pad' | 'metronome'>('preferences');
+  const [internalTab, setInternalTab] = useState<SettingsTab>(controlledTab ?? 'preferences');
+
+  const activeTab = controlledTab ?? internalTab;
+
+  const handleSelectTab = (nextTab: SettingsTab) => {
+    onShortcutRecordingChange?.(false);
+    if (onTabChange) {
+      onTabChange(nextTab);
+    } else {
+      setInternalTab(nextTab);
+    }
+  };
+
+  useEffect(() => {
+    if (controlledTab) {
+      setInternalTab(controlledTab);
+    }
+  }, [controlledTab]);
 
   const isLightTheme = theme === 'light';
   const isEnglish = language === 'en';
@@ -31,126 +60,135 @@ export const SettingsPage = () => {
         : t('metronomeSettings');
 
   return (
-    <div className="app-container" style={{ padding: '20px', overflowY: 'auto' }}>
-      <div className="button-group" style={{ marginBottom: '20px' }}>
+    <div className="settings-page">
+      <div className="settings-tabs-well" role="tablist" aria-label={t('preferences')}>
         <button
-          className={`theme-btn ${activeTab === 'preferences' ? 'active' : ''}`}
-          onClick={() => setActiveTab('preferences')}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'preferences'}
+          className={`settings-tab-btn ${activeTab === 'preferences' ? 'active' : ''}`}
+          onClick={() => handleSelectTab('preferences')}
         >
           {t('preferences')}
         </button>
         <button
-          className={`theme-btn ${activeTab === 'pad' ? 'active' : ''}`}
-          onClick={() => setActiveTab('pad')}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'pad'}
+          className={`settings-tab-btn ${activeTab === 'pad' ? 'active' : ''}`}
+          onClick={() => handleSelectTab('pad')}
         >
           {t('padsSettings')}
         </button>
         <button
-          className={`theme-btn ${activeTab === 'metronome' ? 'active' : ''}`}
-          onClick={() => setActiveTab('metronome')}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'metronome'}
+          className={`settings-tab-btn ${activeTab === 'metronome' ? 'active' : ''}`}
+          onClick={() => handleSelectTab('metronome')}
         >
           {t('metronomeSettings')}
         </button>
       </div>
 
-      <h2>{activeTitle}</h2>
+      <h1 className="settings-page-title">{activeTitle}</h1>
 
       {activeTab === 'preferences' && (
-        <>
-          <div className="control-group" style={{ marginBottom: '20px' }}>
-            <label>{t('theme')}</label>
-            <div className="button-group">
-              <button
-                className={`theme-btn ${isLightTheme ? 'active' : ''}`}
-                onClick={() => setTheme('light')}
-              >
-                {t('lightMode')}
-              </button>
-              <button
-                className={`theme-btn ${!isLightTheme ? 'active' : ''}`}
-                onClick={() => setTheme('dark')}
-              >
-                {t('darkMode')}
-              </button>
-            </div>
-          </div>
-
-          <div className="control-group" style={{ marginBottom: '20px' }}>
-            <label>{t('language')}</label>
-            <div className="button-group">
-              <button
-                className={`theme-btn ${!isEnglish ? 'active' : ''}`}
-                onClick={() => setLanguage('es')}
-              >
-                Español
-              </button>
-              <button
-                className={`theme-btn ${isEnglish ? 'active' : ''}`}
-                onClick={() => setLanguage('en')}
-              >
-                English
-              </button>
-            </div>
-          </div>
-
-          <div className="control-group" style={{ marginBottom: '20px' }}>
-            <label>{t('audioOutputs')}</label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              <div>
-                <div
-                  style={{
-                    marginBottom: '8px',
-                    fontSize: '0.85rem',
-                    opacity: 0.8,
-                    color: 'var(--text-secondary)'
-                  }}
+        <div className="settings-stack">
+          <section className="settings-section-card">
+            <div className="settings-control-group">
+              <label className="settings-field-label">{t('theme')}</label>
+              <div className="hw-segmented-well" role="group" aria-label={t('theme')}>
+                <button
+                  type="button"
+                  className={`hw-segmented-option ${!isLightTheme ? 'active' : ''}`}
+                  aria-pressed={!isLightTheme}
+                  onClick={() => setTheme('dark')}
                 >
-                  {t('padsOutput')}
-                </div>
-                <select
-                  className="form-control"
-                  value={tracksOutputDeviceId || 'default'}
-                  onChange={(e) => setTracksOutputDeviceId(e.target.value)}
+                  {t('darkMode')}
+                </button>
+                <button
+                  type="button"
+                  className={`hw-segmented-option ${isLightTheme ? 'active' : ''}`}
+                  aria-pressed={isLightTheme}
+                  onClick={() => setTheme('light')}
                 >
-                  <option value="default">{t('defaultOutput')}</option>
-                  {devices.map((device) => (
-                    <option key={device.deviceId} value={device.deviceId}>
-                      {device.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <div
-                  style={{
-                    marginBottom: '8px',
-                    fontSize: '0.85rem',
-                    opacity: 0.8,
-                    color: 'var(--text-secondary)'
-                  }}
-                >
-                  {t('metronomeOutput')}
-                </div>
-                <select
-                  className="form-control"
-                  value={metronomeOutputDeviceId || 'default'}
-                  onChange={(e) => setMetronomeOutputDeviceId(e.target.value)}
-                >
-                  <option value="default">{t('defaultOutput')}</option>
-                  {devices.map((device) => (
-                    <option key={device.deviceId} value={device.deviceId}>
-                      {device.label}
-                    </option>
-                  ))}
-                </select>
+                  {t('lightMode')}
+                </button>
               </div>
             </div>
-          </div>
-        </>
+
+            <div className="settings-control-group">
+              <label className="settings-field-label">{t('language')}</label>
+              <div className="hw-segmented-well" role="group" aria-label={t('language')}>
+                <button
+                  type="button"
+                  className={`hw-segmented-option ${!isEnglish ? 'active' : ''}`}
+                  aria-pressed={!isEnglish}
+                  onClick={() => setLanguage('es')}
+                >
+                  Español
+                </button>
+                <button
+                  type="button"
+                  className={`hw-segmented-option ${isEnglish ? 'active' : ''}`}
+                  aria-pressed={isEnglish}
+                  onClick={() => setLanguage('en')}
+                >
+                  English
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="settings-section-card">
+            <h2 className="settings-section-title">{t('audioOutputs')}</h2>
+
+            <div className="settings-control-group">
+              <label className="settings-field-label" htmlFor="pads-output-select">
+                {t('padsOutput')}
+              </label>
+              <select
+                id="pads-output-select"
+                className="form-control"
+                value={tracksOutputDeviceId || 'default'}
+                onChange={(e) => setTracksOutputDeviceId(e.target.value)}
+              >
+                <option value="default">{t('defaultOutput')}</option>
+                {devices.map((device) => (
+                  <option key={device.deviceId} value={device.deviceId}>
+                    {device.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="settings-control-group">
+              <label className="settings-field-label" htmlFor="metronome-output-select">
+                {t('metronomeOutput')}
+              </label>
+              <select
+                id="metronome-output-select"
+                className="form-control"
+                value={metronomeOutputDeviceId || 'default'}
+                onChange={(e) => setMetronomeOutputDeviceId(e.target.value)}
+              >
+                <option value="default">{t('defaultOutput')}</option>
+                {devices.map((device) => (
+                  <option key={device.deviceId} value={device.deviceId}>
+                    {device.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </section>
+        </div>
       )}
 
       {activeTab === 'pad' && <PadSettingsSection />}
-      {activeTab === 'metronome' && <MetronomeSettingsSection />}
+      {activeTab === 'metronome' && (
+        <MetronomeSettingsSection onShortcutRecordingChange={onShortcutRecordingChange} />
+      )}
     </div>
   );
 };

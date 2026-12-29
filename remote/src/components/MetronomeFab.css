@@ -1,0 +1,195 @@
+.metronome-fab {
+  position: fixed;
+  left: 50%;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 40;
+  transform: translateX(-50%);
+
+  width: 3.75rem;
+  height: 3.75rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-pill);
+  background: rgba(38, 38, 38, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--on-surface-variant);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.45),
+    var(--recessed-shadow);
+
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease,
+    transform 100ms ease;
+}
+
+.metronome-fab:hover:not(:disabled) {
+  background: var(--surface-bright);
+  color: var(--on-surface);
+}
+
+.metronome-fab:active:not(:disabled) {
+  transform: translateX(-50%) scale(0.94);
+}
+
+.metronome-fab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.metronome-fab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.metronome-fab--active {
+  border-color: transparent;
+  background: linear-gradient(145deg, var(--primary), var(--primary-dim));
+  color: var(--on-primary);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.45),
+    0 0 24px rgba(182, 160, 255, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.metronome-fab--active:hover:not(:disabled) {
+  background: linear-gradient(145deg, var(--primary), var(--primary-dim));
+  color: var(--on-primary);
+}
+
+.metronome-fab--pending,
+.metronome-fab--pending:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.metronome-fab__icon {
+  position: relative;
+  z-index: 1;
+  width: 1.65rem;
+  height: 1.65rem;
+  pointer-events: none;
+}
+
+.metronome-fab__pulse {
+  position: absolute;
+  inset: -2px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--secondary);
+  pointer-events: none;
+}
+
+.metronome-fab__pulse--level-0 {
+  border-width: 1.5px;
+  border-color: var(--outline-variant);
+  animation: metronome-fab-ring-mute 200ms ease-out forwards;
+}
+
+.metronome-fab__pulse--level-1 {
+  border-width: 2px;
+  border-color: var(--secondary);
+  animation: metronome-fab-ring-normal 210ms ease-out forwards;
+}
+
+.metronome-fab__pulse--level-2 {
+  border-width: 2.5px;
+  border-color: var(--secondary);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--secondary) 45%, transparent);
+  animation: metronome-fab-ring-secondary 220ms ease-out forwards;
+}
+
+.metronome-fab__pulse--level-3 {
+  border-width: 3px;
+  border-color: var(--metronome-accent, var(--primary));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--metronome-accent, var(--primary)) 55%, transparent);
+  animation: metronome-fab-ring-primary 230ms ease-out forwards;
+}
+
+@keyframes metronome-fab-ring-mute {
+  0% {
+    opacity: 0.32;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+@keyframes metronome-fab-ring-normal {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.32);
+  }
+}
+
+@keyframes metronome-fab-ring-secondary {
+  0% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@keyframes metronome-fab-ring-primary {
+  0% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@media (orientation: landscape) {
+  .metronome-fab {
+    width: 3.25rem;
+    height: 3.25rem;
+    bottom: max(0.55rem, env(safe-area-inset-bottom));
+  }
+
+  .metronome-fab__icon {
+    width: 1.45rem;
+    height: 1.45rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metronome-fab {
+    transition: none;
+  }
+
+  .metronome-fab__pulse {
+    animation: none;
+    opacity: 0.85;
+    transform: scale(1.12);
+  }
+
+  .metronome-fab__pulse--level-0 {
+    opacity: 0.35;
+    transform: scale(1.05);
+  }
+}
