@@ -48,7 +48,7 @@ openssl rand -base64 32
 bash ~/bgpads/relay/deploy.sh
 ```
 
-El script es idempotente: clona o actualiza la rama (`feat/wss-relay`), verifica la red externa de Traefik (`n8n-traefik_default`), genera `relay/.env` con permisos `600` y `RELAY_DESKTOP_AUTH_TOKEN` aleatorio solo si no existe (sin imprimirlo ni sobrescribirlo), ejecuta `docker compose up -d --build` y espera el healthcheck local y `https://relay.kebu.dev/health`.
+El script es idempotente: clona o actualiza la rama (`main`), verifica la red externa de Traefik (`n8n-traefik_default`), genera `relay/.env` con permisos `600` y `RELAY_DESKTOP_AUTH_TOKEN` aleatorio solo si no existe (sin imprimirlo ni sobrescribirlo), ejecuta `docker compose up -d --build` y espera el healthcheck local y `https://relay.kebu.dev/health`.
 
 Variables sobrescribibles por entorno: `REPO_DIR`, `REPO_URL`, `BRANCH`, `RELAY_DOMAIN`, `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER`, `RELAY_ALLOWED_ORIGINS`.
 

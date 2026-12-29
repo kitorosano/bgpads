@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-$HOME/bgpads}"
 REPO_URL="${REPO_URL:-https://github.com/kitorosano/bgpads.git}"
-BRANCH="${BRANCH:-feat/wss-relay}"
+BRANCH="${BRANCH:-main}"
 RELAY_DOMAIN="${RELAY_DOMAIN:-relay.kebu.dev}"
 TRAEFIK_NETWORK="${TRAEFIK_NETWORK:-n8n-traefik_default}"
 TRAEFIK_ENTRYPOINT="${TRAEFIK_ENTRYPOINT:-websecure}"
