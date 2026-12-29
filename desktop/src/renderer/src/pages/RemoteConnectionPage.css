@@ -18,42 +18,25 @@
   --rc-radius-sm: var(--radius-sm, 2px);
   --rc-radius-md: var(--radius-md, 4px);
   --rc-radius-lg: var(--radius-lg, 8px);
-  --rc-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --rc-inset-highlight: var(--recessed-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.06));
   --rc-tertiary-surface: rgba(255, 213, 114, 0.12);
   --rc-secondary-surface: rgba(0, 227, 253, 0.12);
 
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
+  width: 100%;
   box-sizing: border-box;
-  background-color: var(--rc-surface);
+  background-color: transparent;
   color: var(--rc-on-surface);
   font-family: var(--rc-font-sans);
-  padding: 20px 24px 28px;
+  padding: 0;
 }
 
 body.light .remote-page {
-  --rc-surface: #f4f4f2;
-  --rc-surface-lowest: #e0e0de;
-  --rc-surface-low: #fbfbfa;
-  --rc-surface-high: #ffffff;
-  --rc-surface-highest: #f0f0ee;
-  --rc-surface-bright: #e6e6e4;
-  --rc-primary: #6d3df5;
-  --rc-primary-dim: #5223d9;
-  --rc-on-primary: #ffffff;
-  --rc-secondary: #008ea1;
-  --rc-tertiary: #b87900;
-  --rc-on-surface: #161618;
-  --rc-on-surface-variant: #5c5a5a;
-  --rc-outline-variant: rgba(0, 0, 0, 0.12);
-  --rc-inset-highlight: inset 0 1px 2px rgba(0, 0, 0, 0.08);
   --rc-tertiary-surface: rgba(184, 121, 0, 0.1);
   --rc-secondary-surface: rgba(0, 142, 161, 0.1);
 }
 
 .remote-page__inner {
-  max-width: 680px;
+  width: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -523,10 +506,6 @@ body.light .remote-page {
 }
 
 @media (max-width: 560px) {
-  .remote-page {
-    padding: 16px;
-  }
-
   .remote-page__connection-grid {
     grid-template-columns: 1fr;
     justify-items: stretch;

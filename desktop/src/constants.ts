@@ -50,12 +50,6 @@ export const DEFAULT_MAIN_WINDOW_HEIGHT = 360;
 export const MAIN_WINDOW_MIN_WIDTH = 150;
 export const MAIN_WINDOW_MIN_HEIGHT = 150;
 
-export const DEFAULT_SETTINGS_WINDOW_WIDTH = 500;
-export const DEFAULT_SETTINGS_WINDOW_HEIGHT = 600;
-
-export const DEFAULT_ABOUT_WINDOW_WIDTH = 400;
-export const DEFAULT_ABOUT_WINDOW_HEIGHT = 500;
-
 export const COLORS = [
   '#ef4444', // red
   '#f97316', // orange

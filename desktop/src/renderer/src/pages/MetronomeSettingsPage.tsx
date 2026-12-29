@@ -29,7 +29,13 @@ const formatRate = (value: number): string => {
   return Number.isInteger(rounded) ? rounded.toString() : rounded.toFixed(1);
 };
 
-export const MetronomeSettingsSection = () => {
+interface MetronomeSettingsSectionProps {
+  onShortcutRecordingChange?: (isRecording: boolean) => void;
+}
+
+export const MetronomeSettingsSection = ({
+  onShortcutRecordingChange
+}: MetronomeSettingsSectionProps) => {
   const { t } = useI18n();
   const {
     bpm,
@@ -63,10 +69,27 @@ export const MetronomeSettingsSection = () => {
   const [isRecordingShortcut, setIsRecordingShortcut] = useState(false);
 
   useEffect(() => {
+    onShortcutRecordingChange?.(isRecordingShortcut);
+  }, [isRecordingShortcut, onShortcutRecordingChange]);
+
+  useEffect(() => {
+    return () => {
+      onShortcutRecordingChange?.(false);
+    };
+  }, [onShortcutRecordingChange]);
+
+  useEffect(() => {
     if (!isRecordingShortcut) return;
 
     const handler = (e: KeyboardEvent) => {
       e.preventDefault();
+      e.stopPropagation();
+
+      if (e.key === 'Escape') {
+        setIsRecordingShortcut(false);
+        return;
+      }
+
       const key = e.key.toUpperCase();
       if (SHORTCUT_KEYS_TO_IGNORE.includes(key)) return;
       setMetronomeShortcut(key);
@@ -140,18 +163,20 @@ export const MetronomeSettingsSection = () => {
         </div>
 
         <div className="control-group">
-          <label className="shortcut-label">
-            {t('metronomeShortcut')}:{' '}
+          <div className="flex-between">
+            <label>{t('metronomeShortcut')}</label>
             {metronomeShortcut ? (
               <span className="key-tag">{metronomeShortcut}</span>
             ) : (
               <span className="placeholder-text">{t('none')}</span>
             )}
-          </label>
+          </div>
           <div className="shortcut-buttons">
             <button
               type="button"
-              className={`theme-btn ${isRecordingShortcut ? 'active' : ''}`}
+              className={`hw-btn flex-1 ${
+                isRecordingShortcut ? 'hw-btn--primary' : 'hw-btn--ghost'
+              }`}
               onClick={() => setIsRecordingShortcut((prev) => !prev)}
             >
               {isRecordingShortcut ? t('recordingShortcut') : t('recordShortcut')}
@@ -159,7 +184,7 @@ export const MetronomeSettingsSection = () => {
             {metronomeShortcut && (
               <button
                 type="button"
-                className="theme-btn danger-btn"
+                className="hw-btn hw-btn--danger"
                 onClick={() => setMetronomeShortcut(null)}
               >
                 {t('clearShortcut')}
@@ -253,11 +278,15 @@ export const MetronomeSettingsSection = () => {
         <div className="control-group">
           <label>{t('accentPattern')}</label>
           <div className="metronome-accent-actions">
-            <button type="button" className="theme-btn" onClick={handleResetAccents}>
+            <button type="button" className="hw-btn hw-btn--ghost" onClick={handleResetAccents}>
               {t('resetAccents')}
             </button>
             {parsedMeter.meterType === 'compound' && (
-              <button type="button" className="theme-btn" onClick={handleDottedOnlyAccents}>
+              <button
+                type="button"
+                className="hw-btn hw-btn--ghost"
+                onClick={handleDottedOnlyAccents}
+              >
                 {t('dottedOnlyAccents')}
               </button>
             )}
@@ -370,8 +399,8 @@ export const MetronomeSettingsPage = () => {
   const { t } = useI18n();
 
   return (
-    <div className="app-container" style={{ padding: '20px', overflowY: 'auto' }}>
-      <h2>{t('metronomeSettings')}</h2>
+    <div className="settings-page">
+      <h1 className="settings-page-title">{t('metronomeSettings')}</h1>
       <MetronomeSettingsSection />
     </div>
   );

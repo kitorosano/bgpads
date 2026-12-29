@@ -26,11 +26,38 @@ export const translations = {
     metronomeOutput: 'Salida de Metrónomo',
     defaultOutput: 'Predeterminado',
 
+    // Navigation
+    backToPads: 'Pads',
+    livePlaying: 'En vivo',
+    metronomeActive: 'Click',
+
     // Pads Settings
     addAudio: 'Agregar Pad',
     clearPads: 'Limpiar Pads',
-    padsSettings: 'Confiuración de Pads',
+    padsSettings: 'Configuración de Pads',
     autoAssignPositionBasedShortcuts: 'Asignar atajos automáticamente según posición',
+    tonalPadBank: 'Banco de Pads Tonales',
+    noTonalPadBankSelected: 'Ninguna carpeta seleccionada',
+    validatingBank: 'Validando banco...',
+    selectFolder: 'Seleccionar carpeta',
+    availableKeys: 'Disponibles',
+    missingKeys: 'Faltantes',
+    allKeysAvailable: 'Las 12 tonalidades están listas',
+
+    // Add Pad FAB
+    addPad: 'Agregar pad',
+    closeAddPadMenu: 'Cerrar menú de agregar pad',
+    addAudioFile: 'Archivo de Audio',
+    addAudioFileDesc: 'MP3, WAV, OGG, FLAC, M4A',
+    addTonalPad: 'Pad Tonal',
+    addTonalPadDesc: 'Banco de 12 tonalidades musicales',
+    tonalPadTitle: 'PAD TONAL',
+    back: 'Volver',
+    tonalBankNotConfigured: 'No hay un banco de pads tonales configurado.',
+    tonalBankValidating: 'Validando banco tonal...',
+    configureTonalBank: 'Configurar banco en Preferencias',
+    tonalBankSetupRequired: 'Sin configurar',
+    addedPadFeedback: 'Agregado',
 
     // Metronome Settings
     metronomeSettings: 'Configuración de Metrónomo',
@@ -86,9 +113,14 @@ export const translations = {
     browse: 'Explorar',
     bpm: 'BPM',
     timeSignature: 'COMPÁS',
+    loop: 'REPETIR (LOOP)',
+    loopOn: 'Activado',
+    loopOff: 'Desactivado',
+    loopEnabled: 'Repetición en bucle activada',
     stopPad: 'DETENER PAD',
     stoppingPad: 'DETENIENDO PAD',
     deletePad: 'ELIMINAR PAD',
+    close: 'Cerrar',
 
     // AudioButton
     pad: 'PAD',
@@ -163,11 +195,38 @@ export const translations = {
     padsOutput: 'Pads Output',
     metronomeOutput: 'Metronome Output',
 
+    // Navigation
+    backToPads: 'Pads',
+    livePlaying: 'Live',
+    metronomeActive: 'Click',
+
     // Pads Settings
     addAudio: 'Add Pad',
     clearPads: 'Clear Pads',
     padsSettings: 'Pads Configuration',
     autoAssignPositionBasedShortcuts: 'Auto-assign position-based shortcuts',
+    tonalPadBank: 'Tonal Pad Bank',
+    noTonalPadBankSelected: 'No folder selected',
+    validatingBank: 'Validating bank...',
+    selectFolder: 'Select folder',
+    availableKeys: 'Available',
+    missingKeys: 'Missing',
+    allKeysAvailable: 'All 12 keys are ready',
+
+    // Add Pad FAB
+    addPad: 'Add pad',
+    closeAddPadMenu: 'Close add pad menu',
+    addAudioFile: 'Audio File',
+    addAudioFileDesc: 'MP3, WAV, OGG, FLAC, M4A',
+    addTonalPad: 'Tonal Pad',
+    addTonalPadDesc: '12-key musical pad bank',
+    tonalPadTitle: 'TONAL PAD',
+    back: 'Back',
+    tonalBankNotConfigured: 'No tonal pad bank is configured yet.',
+    tonalBankValidating: 'Validating tonal pad bank...',
+    configureTonalBank: 'Configure bank in Settings',
+    tonalBankSetupRequired: 'Setup needed',
+    addedPadFeedback: 'Added',
 
     // Metronome Settings
     metronomeSettings: 'Metronome Configuration',
@@ -223,9 +282,14 @@ export const translations = {
     browse: 'Browse',
     bpm: 'BPM',
     timeSignature: 'TIME SIGNATURE',
+    loop: 'LOOP',
+    loopOn: 'On',
+    loopOff: 'Off',
+    loopEnabled: 'Loop playback enabled',
     stopPad: 'STOP PAD',
     stoppingPad: 'STOPPING PAD',
     deletePad: 'DELETE PAD',
+    close: 'Close',
 
     // AudioButton
     pad: 'PAD',

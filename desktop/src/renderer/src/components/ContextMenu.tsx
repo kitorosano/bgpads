@@ -7,6 +7,7 @@ import {
 } from '@bgpads/shared';
 import { useAppConfig } from '@renderer/hooks/useAppConfig';
 import { useI18n } from '@renderer/hooks/useI18n';
+import type { CSSProperties } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   DEFAULT_COLORS,
@@ -77,24 +78,36 @@ export const ContextMenu = ({
   }, [onClose]);
 
   useEffect(() => {
-    if (!isRecording) return;
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
+      if (isRecording) {
+        e.preventDefault();
+        e.stopPropagation();
 
-      const key = e.key.toUpperCase();
-      if (SHORTCUT_KEYS_TO_IGNORE.includes(key)) return;
+        if (e.key === 'Escape') {
+          setIsRecording(false);
+          onShortcutRecordingChange(false);
+          return;
+        }
 
-      onShortcutChange(key);
-      setIsRecording(false);
-      onShortcutRecordingChange(false);
+        const key = e.key.toUpperCase();
+        if (SHORTCUT_KEYS_TO_IGNORE.includes(key)) return;
+
+        onShortcutChange(key);
+        setIsRecording(false);
+        onShortcutRecordingChange(false);
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
 
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isRecording, track, onShortcutChange, onShortcutRecordingChange]);
+  }, [isRecording, onClose, onShortcutChange, onShortcutRecordingChange]);
 
   useEffect(() => {
     return () => {
@@ -116,13 +129,14 @@ export const ContextMenu = ({
     setAdjustedPosition(newPos);
   }, [position, normalizedTrackTimeSignature]);
 
-  const handleClick = () => {
+  const handleRecordShortcutClick = () => {
     setIsRecording(true);
     onShortcutRecordingChange(true);
   };
 
   const customFilePath = track.source.type === 'file' ? track.source.path : null;
   const isTrackActive = isPlaying || isFadingOut;
+  const isLoopEnabled = Boolean(track.loop);
 
   const padNumber = (index + 1).toString().padStart(2, '0');
   const title = `${t('editPad')} ${padNumber}`;
@@ -137,14 +151,39 @@ export const ContextMenu = ({
       style={{ top: adjustedPosition.y, left: adjustedPosition.x }}
     >
       <div className="context-menu-header">
-        <span className="context-menu-title">{title}</span>
-        <button type="button" className="context-menu-close" onClick={onClose}>
-          &times;
+        <div className="context-menu-title-group">
+          <span
+            className="context-menu-color-dot"
+            style={{ backgroundColor: track.color }}
+            aria-hidden="true"
+          />
+          <span className="context-menu-title">{title}</span>
+        </div>
+        <button
+          type="button"
+          className="context-menu-close"
+          onClick={onClose}
+          aria-label={t('close')}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
 
-      <div className="menu-row">
-        <div className="menu-group flex-1">
+      <div className="context-menu-section">
+        <div className="menu-group">
           <label className="menu-label">{t('padName')}</label>
           <input
             type="text"
@@ -153,15 +192,11 @@ export const ContextMenu = ({
             className="context-menu-input"
           />
         </div>
-      </div>
 
-      <div className="menu-row">
-        <div className="menu-group flex-1">
+        <div className="menu-group">
           <div className="flex-between">
             <label className="menu-label">{t('gain')}</label>
-            <span className="gain-value" style={{ color: track.color }}>
-              {(track.volume * 100).toFixed(0)}%
-            </span>
+            <span className="gain-value">{(track.volume * 100).toFixed(0)}%</span>
           </div>
           <input
             type="range"
@@ -171,27 +206,29 @@ export const ContextMenu = ({
             step={TRACK_VOLUME_STEP_INCREMENT}
             value={track.volume}
             onChange={(e) => onUpdate({ ...track, volume: parseFloat(e.target.value) })}
-            style={{ accentColor: track.color }}
+            style={{ '--slider-thumb-color': 'var(--secondary)' } as CSSProperties}
           />
         </div>
-      </div>
 
-      <div className="menu-row">
-        <div className="menu-group flex-1">
+        <div className="menu-group">
           <label className="menu-label">{t('activeColor')}</label>
           <div className="color-presets">
             {DEFAULT_COLORS.map((c) => (
-              <div
+              <button
                 key={c}
+                type="button"
                 className={`color-circle ${track.color === c ? 'active' : ''}`}
                 style={{ backgroundColor: c }}
                 onClick={() => onUpdate({ ...track, color: c })}
+                aria-label={c}
+                aria-pressed={track.color === c}
               />
             ))}
             <div className="color-circle custom-color-picker">
               <input
                 type="color"
                 value={track.color}
+                aria-label={t('activeColor')}
                 onChange={(e) => onUpdate({ ...track, color: e.target.value })}
               />
             </div>
@@ -199,40 +236,73 @@ export const ContextMenu = ({
         </div>
       </div>
 
-      <div className="menu-row">
-        <div className="menu-group flex-1">
-          <label className="menu-label">{t('key')}</label>
-          <button
-            type="button"
-            className={`key-record-btn ${isRecording ? 'recording' : ''}`}
-            onClick={handleClick}
-          >
-            {isRecording ? '...' : track.keybinding || t('none')}
-          </button>
+      <div className="context-menu-section">
+        <div className="menu-row">
+          <div className="menu-group flex-1">
+            <label className="menu-label">{t('key')}</label>
+            <button
+              type="button"
+              className={`key-record-btn ${isRecording ? 'recording' : ''}`}
+              onClick={handleRecordShortcutClick}
+            >
+              {isRecording ? '...' : track.keybinding || t('none')}
+            </button>
+          </div>
+          <div className="menu-group flex-2">
+            <label className="menu-label">{t('source')}</label>
+            <button
+              type="button"
+              className="browse-btn"
+              onClick={onChangeFile}
+              title={customFilePath ?? ''}
+              disabled={isTrackActive}
+            >
+              {customFilePath ? truncateFilename(customFilePath) : t('browse')}
+            </button>
+          </div>
         </div>
-        <div className="menu-group flex-2">
-          <label className="menu-label">{t('source')}</label>
+
+        <div className="menu-toggle-row">
+          <div className="menu-toggle-label-group">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`menu-toggle-icon ${isLoopEnabled ? 'active' : ''}`}
+              aria-hidden="true"
+            >
+              <polyline points="17 1 21 5 17 9" />
+              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+              <polyline points="7 23 3 19 7 15" />
+              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+            </svg>
+            <span className="menu-label">{t('loop')}</span>
+          </div>
           <button
             type="button"
-            className="browse-btn"
-            onClick={onChangeFile}
-            title={customFilePath ?? ''}
-            disabled={isTrackActive}
+            role="switch"
+            aria-checked={isLoopEnabled}
+            aria-label={t('loop')}
+            className={`hw-switch ${isLoopEnabled ? 'active' : ''}`}
+            onClick={() => onUpdate({ ...track, loop: !isLoopEnabled })}
           >
-            {customFilePath ? truncateFilename(customFilePath) : t('browse')}
+            <span className="hw-switch-thumb" />
           </button>
         </div>
       </div>
 
-      <div className="menu-row">
-        <div className="menu-group flex-1">
+      <div className="context-menu-section">
+        <div className="menu-group">
           <label className="menu-label">{t('bpm')}</label>
           <BpmInput value={track.bpm} onChange={(newBpm) => onUpdate({ ...track, bpm: newBpm })} />
         </div>
-      </div>
 
-      <div className="menu-row">
-        <div className="menu-group flex-1">
+        <div className="menu-group">
           <label className="menu-label">{t('timeSignature')}</label>
           <div className="time-sig-presets">
             {DEFAULT_METRONOME_TIME_SIGNATURES.map((ts) => (

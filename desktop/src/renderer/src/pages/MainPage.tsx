@@ -34,13 +34,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioButton } from '../components/AudioButton';
 import { ContextMenu } from '../components/ContextMenu';
 import { MetronomeIndicator } from '../components/MetronomeIndicator';
+import type { LivePlaybackStatus } from '../components/SubpageShell';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useAudioPlayer } from '../hooks/useAudioPlayer';
 import { useMetronome } from '../hooks/useMetronome';
 import { useTracks } from '../hooks/useTracks';
 import { AudioTrack, ContextMenuState, RemoteCommandExecutionResult } from '../types';
 
-export const MainPage = () => {
+interface MainPageProps {
+  isActiveView?: boolean;
+  onOpenPadSettings?: () => void;
+  onPlaybackStatusChange?: (status: LivePlaybackStatus) => void;
+}
+
+export const MainPage = ({
+  isActiveView = true,
+  onOpenPadSettings,
+  onPlaybackStatusChange
+}: MainPageProps) => {
   const {
     tracksOutputDeviceId,
     tonalPadBankPath,
@@ -105,6 +116,7 @@ export const MainPage = () => {
     setFadeOutDuration,
     loadingTrackIds,
     setVolume,
+    setLoop,
     playbackProgress,
     currentTime,
     duration,
@@ -550,6 +562,7 @@ export const MainPage = () => {
 
     applyTrackConfig(updatedTrack);
     setVolume(updatedTrack.volume);
+    setLoop(Boolean(updatedTrack.loop));
   };
 
   const handleRemoveTrack = (id: string) => {
@@ -562,8 +575,14 @@ export const MainPage = () => {
     metronomeShortcut,
     onTrackShortcut: (track) => playTrack(track.id),
     onMetronomeShortcut: metronome.toggle,
-    enabled: !isRecordingShortcut
+    enabled: isActiveView && !isRecordingShortcut
   });
+
+  useEffect(() => {
+    if (!isActiveView) {
+      setContextMenu(null);
+    }
+  }, [isActiveView]);
 
   const handleCycleAccent = useCallback(
     (beatIndex: number) => {
@@ -594,16 +613,28 @@ export const MainPage = () => {
     setContextMenu(null);
   };
 
+  const activeTrack = tracks.find((t) => t.id === isPlaying);
+  const playingTrackName = activeTrack?.name ?? null;
+  const playingTrackColor = activeTrack?.color ?? null;
+
+  useEffect(() => {
+    onPlaybackStatusChange?.({
+      playingTrackName,
+      playingTrackColor,
+      metronomePlaying: metronome.isPlaying,
+      bpm
+    });
+  }, [onPlaybackStatusChange, playingTrackName, playingTrackColor, metronome.isPlaying, bpm]);
+
   if (isLoading) return <Loading />;
 
-  const activeTrack = tracks.find((t) => t.id === isPlaying);
   const fallbackTrack = tracks[0];
   const activeMetronomeColor = metronomeColor || activeTrack?.color || fallbackTrack?.color;
   const contextMenuTrack = contextMenu ? tracks.find((t) => t.id === contextMenu.trackId) : null;
 
   return (
     <div className="app-container">
-      <div style={{ flexShrink: 0 }}>
+      <div className="metronome-bar">
         <MetronomeIndicator
           isPlaying={metronome.isPlaying}
           currentBeat={safeCurrentBeat}
@@ -617,7 +648,7 @@ export const MainPage = () => {
         />
       </div>
 
-      <AddPadFab onAddFiles={handleAddFiles} />
+      <AddPadFab onAddFiles={handleAddFiles} onOpenPadSettings={onOpenPadSettings} />
 
       <main className="grid-container" onDragOver={handleDragOverGrid} onDrop={handleDropInGrid}>
         {tracks.map((track, index) => (

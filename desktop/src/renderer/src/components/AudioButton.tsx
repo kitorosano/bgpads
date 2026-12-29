@@ -88,10 +88,34 @@ export const AudioButton = ({
       onDrop={onDrop}
     >
       {isLoading && <Spinner />}
-      <div className="audio-button-content" style={{ opacity: isLoading ? 0.5 : 1 }}>
+      <div className={`audio-button-content ${isLoading ? 'is-loading' : ''}`}>
         <div className="pad-header">
-          <span className="pad-index">{t('pad')} {(index + 1).toString().padStart(2, '0')}</span>
-          {track.keybinding && <span className="keybinding-text">{track.keybinding}</span>}
+          <span className="pad-index">
+            {t('pad')} {(index + 1).toString().padStart(2, '0')}
+          </span>
+          <div className="pad-header-badges">
+            {track.loop && (
+              <span className="loop-badge" title={t('loopEnabled')} aria-label={t('loopEnabled')}>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="17 1 21 5 17 9" />
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                  <polyline points="7 23 3 19 7 15" />
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                </svg>
+              </span>
+            )}
+            {track.keybinding && <span className="keybinding-text">{track.keybinding}</span>}
+          </div>
         </div>
         <span className="track-name" title={track.name}>
           {track.name}
@@ -108,10 +132,7 @@ export const AudioButton = ({
               <span className="ready-text">{t('ready')}</span>
             )}
             <div className="progress-bar-bg">
-              <div
-                className="progress-bar-fill"
-                style={{ width: `${playbackProgress * 100}%` }}
-              />
+              <div className="progress-bar-fill" style={{ width: `${playbackProgress * 100}%` }} />
             </div>
           </div>
         </div>

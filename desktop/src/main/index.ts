@@ -1,18 +1,19 @@
 import { RemoteState } from '@bgpads/shared';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  type MenuItemConstructorOptions,
+  screen,
+  shell
+} from 'electron';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import icon from '../../resources/icon.png?asset';
-import {
-  DEFAULT_ABOUT_WINDOW_HEIGHT,
-  DEFAULT_ABOUT_WINDOW_WIDTH,
-  DEFAULT_LANGUAGE,
-  DEFAULT_SETTINGS_WINDOW_HEIGHT,
-  DEFAULT_SETTINGS_WINDOW_WIDTH,
-  MAIN_WINDOW_MIN_HEIGHT,
-  MAIN_WINDOW_MIN_WIDTH
-} from '../constants';
+import { DEFAULT_LANGUAGE, MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '../constants';
 import { translations } from '../i18n';
 import type { Language } from '../types';
 import { setupAutoUpdater } from './autoUpdater';
@@ -28,19 +29,31 @@ const remoteCommandBridge = createRemoteCommandBridge({
   getMainWindow: () => mainWindow
 });
 
+const navigateMainWindow = (
+  channel: 'menu-open-remote' | 'menu-open-settings' | 'menu-open-about'
+) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  mainWindow.show();
+  mainWindow.focus();
+  mainWindow.webContents.send(channel);
+};
+
 const setMenu = (language: Language) => {
   const t = translations[language] || translations[DEFAULT_LANGUAGE];
-  const template = [
+  const template: MenuItemConstructorOptions[] = [
     {
       label: t.file,
       submenu: [
         {
           label: t.remoteControl,
-          click: () => ipcMain.emit('menu-open-remote')
+          click: () => navigateMainWindow('menu-open-remote')
         },
         {
           label: t.preferences,
-          click: () => ipcMain.emit('menu-open-settings')
+          click: () => navigateMainWindow('menu-open-settings')
         },
         { label: t.quit, role: 'quit' }
       ]
@@ -76,12 +89,12 @@ const setMenu = (language: Language) => {
       submenu: [
         {
           label: t.about,
-          click: () => ipcMain.emit('menu-open-about')
+          click: () => navigateMainWindow('menu-open-about')
         }
       ]
     }
   ];
-  const menu = Menu.buildFromTemplate(template as any);
+  const menu = Menu.buildFromTemplate(template);
   Menu.setApplicationMenu(menu);
 };
 
@@ -224,70 +237,6 @@ app.whenReady().then(() => {
 
   setupPersistence();
 
-  // Window Management
-  let settingsWindow: BrowserWindow | null = null;
-  let remoteWindow: BrowserWindow | null = null;
-  let aboutWindow: BrowserWindow | null = null;
-
-  const createAuxWindow = (
-    path: string,
-    title: string,
-    width = DEFAULT_SETTINGS_WINDOW_WIDTH,
-    height = DEFAULT_SETTINGS_WINDOW_HEIGHT
-  ) => {
-    const win = new BrowserWindow({
-      width,
-      height,
-      title,
-      autoHideMenuBar: true,
-      icon,
-      parent: mainWindow || undefined,
-      modal: false, // Separate window, not modal
-      webPreferences: {
-        preload: join(__dirname, '../preload/index.js'),
-        sandbox: false
-      }
-    });
-
-    if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-      win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#${path}`);
-    } else {
-      win.loadFile(join(__dirname, '../renderer/index.html'), { hash: path });
-    }
-
-    return win;
-  };
-
-  ipcMain.on('menu-open-remote', () => {
-    if (remoteWindow && !remoteWindow.isDestroyed()) {
-      remoteWindow.focus();
-      return;
-    }
-
-    remoteWindow = createAuxWindow('/remote', 'BGPads Remote', 400, 500);
-  });
-
-  ipcMain.on('menu-open-settings', () => {
-    if (settingsWindow && !settingsWindow.isDestroyed()) {
-      settingsWindow.focus();
-      return;
-    }
-    settingsWindow = createAuxWindow('/settings', 'Preferences');
-  });
-
-  ipcMain.on('menu-open-about', () => {
-    if (aboutWindow && !aboutWindow.isDestroyed()) {
-      aboutWindow.focus();
-      return;
-    }
-    aboutWindow = createAuxWindow(
-      '/about',
-      'About',
-      DEFAULT_ABOUT_WINDOW_WIDTH,
-      DEFAULT_ABOUT_WINDOW_HEIGHT
-    );
-  });
-
   const remoteControlServer = createRemoteControlServer({
     onCommandRequest: (request) => remoteCommandBridge.dispatch(request)
   });
@@ -298,14 +247,16 @@ app.whenReady().then(() => {
     remoteControlServer.updateState(state);
   });
 
-  ipcMain.handle('broadcast-settings-change', (_event, config) => {
+  ipcMain.handle('broadcast-settings-change', (event, config) => {
     // Update menu language if changed
     if (config.language) {
       setMenu(config.language);
     }
-    // Broadcast to all windows
+    // Broadcast to any other open windows (skip sender to avoid redundant re-hydration)
     BrowserWindow.getAllWindows().forEach((win) => {
-      win.webContents.send('settings-changed', config);
+      if (win.webContents.id !== event.sender.id) {
+        win.webContents.send('settings-changed', config);
+      }
     });
   });
 
@@ -313,7 +264,7 @@ app.whenReady().then(() => {
     if (!mainWindow) return null;
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Audio', extensions: ['mp3'] }]
+      filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'flac', 'm4a'] }]
     });
     if (canceled) return null;
     return filePaths;
