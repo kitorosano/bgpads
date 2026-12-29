@@ -24,6 +24,9 @@ declare global {
 
       selectTonalPadBank: () => Promise<TonalPadBankValidation | null>;
       validateTonalPadBank: (path: string) => Promise<TonalPadBankValidation>;
+      watchTonalPadBank: (path: string) => Promise<void>;
+      unwatchTonalPadBank: () => Promise<void>;
+      onTonalPadBankChanged: (callback: (validation: TonalPadBankValidation) => void) => () => void;
       resolveTonalPadPath: (directoryPath: string, key: string) => Promise<string>;
 
       getRemoteConnectionOptions: () => Promise<RemoteConnectionOptions>;

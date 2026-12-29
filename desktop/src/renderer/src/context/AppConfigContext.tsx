@@ -13,6 +13,7 @@ export interface AppConfigContextValue {
   autoAssignPositionBasedShortcuts: boolean;
   tracks: AudioTrack[];
   tracksOutputDeviceId: string;
+  tracksOutputDeviceLabel: string;
 
   bpm: number;
   timeSignature: string;
@@ -32,6 +33,7 @@ export interface AppConfigContextValue {
   metronomeAccentDecay: number;
   metronomeAccentHarmonicCount: number;
   metronomeOutputDeviceId: string;
+  metronomeOutputDeviceLabel: string;
 
   updateConfig: (updates: Partial<AppConfig>) => Promise<void>;
   setTheme: (theme: Theme) => void;
@@ -42,6 +44,7 @@ export interface AppConfigContextValue {
   setAutoAssignPositionBasedShortcuts: (enabled: boolean) => void;
   setTracks: Dispatch<SetStateAction<AudioTrack[]>>;
   setTracksOutputDeviceId: (id: string) => void;
+  setTracksOutputDevice: (id: string, label?: string) => void;
 
   setBpm: (bpm: number) => void;
   setTimeSignature: (signature: string) => void;
@@ -61,6 +64,7 @@ export interface AppConfigContextValue {
   setMetronomeAccentDecay: (decay: number) => void;
   setMetronomeAccentHarmonicCount: (count: number) => void;
   setMetronomeOutputDeviceId: (id: string) => void;
+  setMetronomeOutputDevice: (id: string, label?: string) => void;
 }
 
 const AppConfigContext = createContext<AppConfigContextValue | null>(null);

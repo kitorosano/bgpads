@@ -25,6 +25,10 @@ export const translations = {
     padsOutput: 'Salida de Pads',
     metronomeOutput: 'Salida de Metrónomo',
     defaultOutput: 'Predeterminado',
+    deviceDisconnected: 'desconectado',
+    deviceFallbackNotice:
+      'Dispositivo no conectado. Usando la salida predeterminada temporalmente hasta que se reconecte.',
+    refreshDevices: 'Actualizar',
 
     // Navigation
     backToPads: 'Pads',
@@ -215,6 +219,10 @@ export const translations = {
     defaultOutput: 'Default',
     padsOutput: 'Pads Output',
     metronomeOutput: 'Metronome Output',
+    deviceDisconnected: 'disconnected',
+    deviceFallbackNotice:
+      'Device disconnected. Temporarily using default output until it reconnects.',
+    refreshDevices: 'Refresh',
 
     // Navigation
     backToPads: 'Pads',

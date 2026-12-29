@@ -25,6 +25,15 @@ const api = {
     ipcRenderer.invoke('select-tonal-pad-bank'),
   validateTonalPadBank: (path: string): Promise<TonalPadBankValidation> =>
     ipcRenderer.invoke('validate-tonal-pad-bank', path),
+  watchTonalPadBank: (path: string): Promise<void> =>
+    ipcRenderer.invoke('watch-tonal-pad-bank', path),
+  unwatchTonalPadBank: (): Promise<void> => ipcRenderer.invoke('unwatch-tonal-pad-bank'),
+  onTonalPadBankChanged: (callback: (validation: TonalPadBankValidation) => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent, validation: TonalPadBankValidation) =>
+      callback(validation);
+    ipcRenderer.on('tonal-pad-bank-changed', subscription);
+    return () => ipcRenderer.removeListener('tonal-pad-bank-changed', subscription);
+  },
   resolveTonalPadPath: (directoryPath: string, key: string): Promise<string> =>
     ipcRenderer.invoke('resolve-tonal-pad-path', directoryPath, key),
 

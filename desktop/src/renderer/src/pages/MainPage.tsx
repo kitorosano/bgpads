@@ -54,6 +54,7 @@ export const MainPage = ({
 }: MainPageProps) => {
   const {
     tracksOutputDeviceId,
+    tracksOutputDeviceLabel,
     tonalPadBankPath,
     fadeOutDuration: configFadeOut,
     isLoading,
@@ -117,13 +118,11 @@ export const MainPage = ({
     loadingTrackIds,
     setVolume,
     setLoop,
-    playbackProgress,
-    currentTime,
     duration,
     fadingOutTrackId,
     fadeOutDuration,
     fadeOutStartedAt
-  } = useAudioPlayer({ tracksOutputDeviceId, tonalPadBankPath });
+  } = useAudioPlayer({ tracksOutputDeviceId, tracksOutputDeviceLabel, tonalPadBankPath });
 
   const { playTrack, stopPlayback, applyTrackConfig } = usePlaybackActions({
     tracks,
@@ -487,8 +486,6 @@ export const MainPage = ({
     metronomePulseMode,
     metronomeGrouping,
 
-    playbackProgress,
-    currentTime,
     duration,
 
     toggleMetronome: handleRemoteToggleMetronome,
@@ -594,15 +591,18 @@ export const MainPage = ({
     [beatAccentLevels, setBeatAccentLevels]
   );
 
-  const handleContextMenu = (trackId: string, index: number, event: React.MouseEvent) => {
-    event.preventDefault();
+  const handleContextMenu = useCallback(
+    (trackId: string, index: number, event: React.MouseEvent) => {
+      event.preventDefault();
 
-    setContextMenu({
-      trackId,
-      index,
-      position: { x: event.clientX, y: event.clientY }
-    });
-  };
+      setContextMenu({
+        trackId,
+        index,
+        position: { x: event.clientX, y: event.clientY }
+      });
+    },
+    []
+  );
 
   const handleChangeFile = async (trackId: string) => {
     const filePaths = await window.api.openFileDialog();
@@ -660,20 +660,17 @@ export const MainPage = ({
             isLoading={loadingTrackIds.has(track.id)}
             isFadingOut={fadingOutTrackId === track.id}
             fadeOutDuration={configFadeOut}
-            playbackProgress={isPlaying === track.id ? playbackProgress : 0}
-            currentTime={isPlaying === track.id ? currentTime : 0}
-            duration={isPlaying === track.id ? duration : 0}
             draggable
             isDragging={draggedTrackId === track.id}
             isDragOver={dragOverTrackId === track.id}
-            onDragStart={(event) => handleDragStart(track.id, event)}
-            onDragEnd={() => handleDragEnd()}
-            onDragEnter={(event) => handleDragEnter(track.id, event)}
-            onDragOver={(event) => handleDragOver(track.id, event)}
-            onDragLeave={() => handleDragLeave(track.id)}
-            onDrop={(event) => handleDrop(track.id, event)}
-            onClick={() => playTrack(track.id)}
-            onContextMenu={(event) => handleContextMenu(track.id, index, event)}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onPlay={playTrack}
+            onOpenContextMenu={handleContextMenu}
           />
         ))}
       </main>

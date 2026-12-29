@@ -32,6 +32,7 @@ export interface AppConfig {
   autoAssignPositionBasedShortcuts?: boolean;
   tracks: AudioTrack[];
   tracksOutputDeviceId?: string;
+  tracksOutputDeviceLabel?: string;
 
   bpm: number;
   timeSignature: string;
@@ -52,6 +53,7 @@ export interface AppConfig {
   metronomeAccentDecay?: number;
   metronomeAccentHarmonicCount?: number;
   metronomeOutputDeviceId?: string;
+  metronomeOutputDeviceLabel?: string;
 }
 
 export interface Point {

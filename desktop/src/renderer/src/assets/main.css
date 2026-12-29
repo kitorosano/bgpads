@@ -654,7 +654,8 @@ input[type='color'] {
     var(--surface-container-highest)
   );
   box-shadow:
-    inset 0 0 22px color-mix(in srgb, var(--button-color, var(--primary-fixed-dim)) 28%, transparent),
+    inset 0 0 22px
+      color-mix(in srgb, var(--button-color, var(--primary-fixed-dim)) 28%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--button-color, var(--primary-fixed-dim)) 45%, transparent);
 }
 
@@ -679,11 +680,13 @@ input[type='color'] {
 @keyframes fade-pulse-border {
   0% {
     border-color: var(--button-color, var(--tertiary));
-    box-shadow: inset 0 0 16px color-mix(in srgb, var(--button-color, var(--tertiary)) 35%, transparent);
+    box-shadow: inset 0 0 16px
+      color-mix(in srgb, var(--button-color, var(--tertiary)) 35%, transparent);
   }
   50% {
     border-color: color-mix(in srgb, var(--button-color, var(--tertiary)) 45%, transparent);
-    box-shadow: inset 0 0 8px color-mix(in srgb, var(--button-color, var(--tertiary)) 16%, transparent);
+    box-shadow: inset 0 0 8px
+      color-mix(in srgb, var(--button-color, var(--tertiary)) 16%, transparent);
   }
   100% {
     border-color: transparent;
@@ -840,9 +843,12 @@ input[type='color'] {
 }
 
 .progress-bar-fill {
+  width: 100%;
   height: 100%;
   background-color: var(--secondary);
-  transition: width 0.12s linear;
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
 }
 
 /* Spinner */
@@ -1508,8 +1514,7 @@ input[type='color'] {
     var(--metronome-color, var(--secondary)) 18%,
     var(--surface-container-high)
   );
-  box-shadow: 0 0 12px
-    color-mix(in srgb, var(--metronome-color, var(--secondary)) 50%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--metronome-color, var(--secondary)) 50%, transparent);
 }
 
 .metronome-beat-slot.active:not(.level-0) .metronome-led-step.lit {
@@ -1620,6 +1625,18 @@ input[type='color'] {
   font-weight: 600;
   color: var(--on-surface);
   letter-spacing: 0.01em;
+}
+
+.settings-device-warning {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--tertiary);
+}
+
+.settings-refresh-btn {
+  padding: 5px 10px;
+  font-size: 0.74rem;
 }
 
 .settings-control-group,

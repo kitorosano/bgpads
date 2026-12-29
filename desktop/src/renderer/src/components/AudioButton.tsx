@@ -1,5 +1,7 @@
-import { AudioTrack } from '../types';
+import { playbackProgressStore } from '@renderer/audio/playbackProgressStore';
 import { useI18n } from '@renderer/hooks/useI18n';
+import { memo, useEffect, useRef } from 'react';
+import { AudioTrack } from '../types';
 import { Spinner } from './Spinner';
 
 interface AudioButtonProps {
@@ -8,41 +10,36 @@ interface AudioButtonProps {
   isLoading?: boolean;
   isFadingOut?: boolean;
   fadeOutDuration?: number; // seconds
-  onClick: () => void;
-  onContextMenu: (e: React.MouseEvent) => void;
+  onPlay: (trackId: string) => void;
+  onOpenContextMenu: (trackId: string, index: number, e: React.MouseEvent) => void;
   index: number;
-  playbackProgress?: number; // 0 to 1
-  currentTime?: number; // seconds
-  duration?: number; // seconds
   draggable?: boolean;
   isDragging?: boolean;
   isDragOver?: boolean;
-  onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragEnd?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragEnter?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragLeave?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDrop?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragStart?: (trackId: string, e: React.DragEvent<HTMLDivElement>) => void;
+  onDragEnd?: () => void;
+  onDragEnter?: (trackId: string, e: React.DragEvent<HTMLDivElement>) => void;
+  onDragOver?: (trackId: string, e: React.DragEvent<HTMLDivElement>) => void;
+  onDragLeave?: (trackId: string) => void;
+  onDrop?: (trackId: string, e: React.DragEvent<HTMLDivElement>) => void;
 }
 
 const formatTime = (seconds: number): string => {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
+  const safeSeconds = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const mins = Math.floor(safeSeconds / 60);
+  const secs = Math.floor(safeSeconds % 60);
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
 
-export const AudioButton = ({
+const AudioButtonComponent = ({
   track,
   isPlaying,
   isLoading,
   isFadingOut = false,
   fadeOutDuration = 2,
-  onClick,
-  onContextMenu,
+  onPlay,
+  onOpenContextMenu,
   index,
-  playbackProgress = 0,
-  currentTime = 0,
-  duration = 0,
   draggable = false,
   isDragging = false,
   isDragOver = false,
@@ -55,15 +52,51 @@ export const AudioButton = ({
 }: AudioButtonProps) => {
   const { t } = useI18n();
 
+  const progressFillRef = useRef<HTMLDivElement | null>(null);
+  const progressTextRef = useRef<HTMLSpanElement | null>(null);
+  const lastTimeTextRef = useRef<string>('');
+
+  useEffect(() => {
+    const fillEl = progressFillRef.current;
+
+    if (!isPlaying) {
+      if (fillEl) {
+        fillEl.style.transform = 'scaleX(0)';
+      }
+      lastTimeTextRef.current = '';
+      return;
+    }
+
+    const applySnapshot = (snapshot: ReturnType<typeof playbackProgressStore.getSnapshot>) => {
+      if (snapshot.playingTrackId !== track.id) return;
+
+      if (progressFillRef.current) {
+        const clamped = Math.max(0, Math.min(1, snapshot.progress));
+        progressFillRef.current.style.transform = `scaleX(${clamped})`;
+      }
+
+      if (progressTextRef.current) {
+        const nextText = `${formatTime(snapshot.currentTime)} / ${formatTime(snapshot.duration)}`;
+        if (nextText !== lastTimeTextRef.current) {
+          lastTimeTextRef.current = nextText;
+          progressTextRef.current.textContent = nextText;
+        }
+      }
+    };
+
+    applySnapshot(playbackProgressStore.getSnapshot());
+    return playbackProgressStore.subscribe(applySnapshot);
+  }, [isPlaying, track.id]);
+
   const handleClick = () => {
     if (!isLoading && !isDragging) {
-      onClick();
+      onPlay(track.id);
     }
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
     if (!isLoading && !isDragging) {
-      onContextMenu(e);
+      onOpenContextMenu(track.id, index, e);
     }
   };
 
@@ -80,12 +113,12 @@ export const AudioButton = ({
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       draggable={draggable && !isLoading}
-      onDragStart={onDragStart}
+      onDragStart={onDragStart ? (e) => onDragStart(track.id, e) : undefined}
       onDragEnd={onDragEnd}
-      onDragEnter={onDragEnter}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
+      onDragEnter={onDragEnter ? (e) => onDragEnter(track.id, e) : undefined}
+      onDragOver={onDragOver ? (e) => onDragOver(track.id, e) : undefined}
+      onDragLeave={onDragLeave ? () => onDragLeave(track.id) : undefined}
+      onDrop={onDrop ? (e) => onDrop(track.id, e) : undefined}
     >
       {isLoading && <Spinner />}
       <div className={`audio-button-content ${isLoading ? 'is-loading' : ''}`}>
@@ -123,8 +156,8 @@ export const AudioButton = ({
         <div className="pad-footer">
           <div className="progress-container">
             {isPlaying ? (
-              <span className="progress-text">
-                {formatTime(currentTime)} / {formatTime(duration)}
+              <span ref={progressTextRef} className="progress-text">
+                00:00 / 00:00
               </span>
             ) : isFadingOut ? (
               <span className="fading-text">{t('fading')}</span>
@@ -132,7 +165,7 @@ export const AudioButton = ({
               <span className="ready-text">{t('ready')}</span>
             )}
             <div className="progress-bar-bg">
-              <div className="progress-bar-fill" style={{ width: `${playbackProgress * 100}%` }} />
+              <div ref={progressFillRef} className="progress-bar-fill" />
             </div>
           </div>
         </div>
@@ -140,3 +173,5 @@ export const AudioButton = ({
     </div>
   );
 };
+
+export const AudioButton = memo(AudioButtonComponent);

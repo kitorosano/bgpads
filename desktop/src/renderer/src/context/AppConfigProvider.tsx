@@ -57,6 +57,7 @@ const createDefaultConfig = (): AppConfig => {
     autoAssignPositionBasedShortcuts: false,
     tracks: [],
     tracksOutputDeviceId: 'default',
+    tracksOutputDeviceLabel: '',
     bpm: DEFAULT_BPM,
     timeSignature: DEFAULT_PARSED_METER.timeSignature,
     metronomeColor: DEFAULT_METRONOME_COLOR,
@@ -73,7 +74,8 @@ const createDefaultConfig = (): AppConfig => {
     metronomeAccentFrequency: DEFAULT_METRONOME_ACCENT_FREQUENCY,
     metronomeAccentDecay: DEFAULT_METRONOME_ACCENT_DECAY,
     metronomeAccentHarmonicCount: DEFAULT_METRONOME_ACCENT_HARMONIC_COUNT,
-    metronomeOutputDeviceId: 'default'
+    metronomeOutputDeviceId: 'default',
+    metronomeOutputDeviceLabel: ''
   };
 };
 
@@ -87,6 +89,7 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
   const [autoAssignPositionBasedShortcuts, setAutoAssignPositionBasedShortcuts] = useState(false);
   const [tracks, setTracks] = useState<AudioTrack[]>([]);
   const [tracksOutputDeviceId, setTracksOutputDeviceId] = useState<string>('default');
+  const [tracksOutputDeviceLabel, setTracksOutputDeviceLabel] = useState<string>('');
 
   const [bpm, setBpm] = useState(DEFAULT_BPM);
   const [timeSignature, setTimeSignature] = useState<string>(DEFAULT_PARSED_METER.timeSignature);
@@ -122,6 +125,7 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     DEFAULT_METRONOME_ACCENT_HARMONIC_COUNT
   );
   const [metronomeOutputDeviceId, setMetronomeOutputDeviceId] = useState<string>('default');
+  const [metronomeOutputDeviceLabel, setMetronomeOutputDeviceLabel] = useState<string>('');
 
   const configRef = useRef<AppConfig | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -181,6 +185,11 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     if (normalizedConfig.tracksOutputDeviceId) {
       setTracksOutputDeviceId(normalizedConfig.tracksOutputDeviceId);
     }
+    setTracksOutputDeviceLabel(
+      normalizedConfig.tracksOutputDeviceId === 'default'
+        ? ''
+        : (normalizedConfig.tracksOutputDeviceLabel ?? '')
+    );
     setTonalPadBankPath(normalizedConfig.tonalPadBankPath);
 
     if (normalizedConfig.bpm) {
@@ -224,6 +233,11 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     if (normalizedConfig.metronomeOutputDeviceId) {
       setMetronomeOutputDeviceId(normalizedConfig.metronomeOutputDeviceId);
     }
+    setMetronomeOutputDeviceLabel(
+      normalizedConfig.metronomeOutputDeviceId === 'default'
+        ? ''
+        : (normalizedConfig.metronomeOutputDeviceLabel ?? '')
+    );
   }, []);
 
   useEffect(() => {
@@ -371,6 +385,9 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     if (normalizedUpdates.tracksOutputDeviceId !== undefined) {
       setTracksOutputDeviceId(normalizedUpdates.tracksOutputDeviceId);
     }
+    if ('tracksOutputDeviceLabel' in normalizedUpdates) {
+      setTracksOutputDeviceLabel(normalizedUpdates.tracksOutputDeviceLabel ?? '');
+    }
     if ('tonalPadBankPath' in normalizedUpdates) {
       setTonalPadBankPath(normalizedUpdates.tonalPadBankPath);
     }
@@ -427,6 +444,9 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     if (normalizedUpdates.metronomeOutputDeviceId !== undefined) {
       setMetronomeOutputDeviceId(normalizedUpdates.metronomeOutputDeviceId);
     }
+    if ('metronomeOutputDeviceLabel' in normalizedUpdates) {
+      setMetronomeOutputDeviceLabel(normalizedUpdates.metronomeOutputDeviceLabel ?? '');
+    }
 
     // Serializamos las escrituras para que nunca puedan terminar fuera de orden.
     const snapshot = newConfig;
@@ -467,6 +487,7 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     autoAssignPositionBasedShortcuts,
     tracks,
     tracksOutputDeviceId,
+    tracksOutputDeviceLabel,
 
     bpm,
     timeSignature,
@@ -486,6 +507,7 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     metronomeAccentDecay,
     metronomeAccentHarmonicCount,
     metronomeOutputDeviceId,
+    metronomeOutputDeviceLabel,
 
     updateConfig,
     setTheme: (t) => updateConfig({ theme: t }),
@@ -496,7 +518,16 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     setAutoAssignPositionBasedShortcuts: (a) =>
       updateConfig({ autoAssignPositionBasedShortcuts: a }),
     setTracks: updateTracks,
-    setTracksOutputDeviceId: (id) => updateConfig({ tracksOutputDeviceId: id }),
+    setTracksOutputDeviceId: (id) =>
+      updateConfig({
+        tracksOutputDeviceId: id,
+        ...(id === 'default' ? { tracksOutputDeviceLabel: '' } : {})
+      }),
+    setTracksOutputDevice: (id, label) =>
+      updateConfig({
+        tracksOutputDeviceId: id,
+        tracksOutputDeviceLabel: !id || id === 'default' ? '' : (label ?? '')
+      }),
 
     setBpm: (b) => updateConfig({ bpm: b }),
     setTimeSignature: (ts) => updateConfig({ timeSignature: ts }),
@@ -515,7 +546,16 @@ const AppConfigProvider = ({ children }: AppConfigProviderProps) => {
     setMetronomeAccentFrequency: (f) => updateConfig({ metronomeAccentFrequency: f }),
     setMetronomeAccentDecay: (d) => updateConfig({ metronomeAccentDecay: d }),
     setMetronomeAccentHarmonicCount: (h) => updateConfig({ metronomeAccentHarmonicCount: h }),
-    setMetronomeOutputDeviceId: (id) => updateConfig({ metronomeOutputDeviceId: id })
+    setMetronomeOutputDeviceId: (id) =>
+      updateConfig({
+        metronomeOutputDeviceId: id,
+        ...(id === 'default' ? { metronomeOutputDeviceLabel: '' } : {})
+      }),
+    setMetronomeOutputDevice: (id, label) =>
+      updateConfig({
+        metronomeOutputDeviceId: id,
+        metronomeOutputDeviceLabel: !id || id === 'default' ? '' : (label ?? '')
+      })
   };
 
   return <AppConfigContext.Provider value={value}>{children}</AppConfigContext.Provider>;

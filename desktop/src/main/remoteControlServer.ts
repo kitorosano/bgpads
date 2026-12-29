@@ -15,7 +15,7 @@ import {
 } from '@bgpads/shared';
 import { randomUUID, timingSafeEqual } from 'crypto';
 import { app } from 'electron';
-import { createReadStream, existsSync, statSync } from 'fs';
+import { createReadStream, promises as fsPromises } from 'fs';
 import { createServer } from 'http';
 import { extname, join, relative, resolve } from 'path';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -113,7 +113,7 @@ export const createRemoteControlServer = ({
 }: Props) => {
   const remoteDistPath = getRemoteDistPath();
 
-  const httpServer = createServer((request, response) => {
+  const httpServer = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const requestPath = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
 
@@ -127,7 +127,14 @@ export const createRemoteControlServer = ({
       return;
     }
 
-    if (!existsSync(filePath) || !statSync(filePath).isFile()) {
+    try {
+      const stats = await fsPromises.stat(filePath);
+      if (!stats.isFile()) {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+    } catch {
       response.writeHead(404);
       response.end();
       return;
