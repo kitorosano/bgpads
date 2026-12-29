@@ -1,5 +1,6 @@
-import { RemoteState } from '@bgpads/shared';
+import { type RemoteClientInfo, type RemoteSecurityConfig, type RemoteState } from '@bgpads/shared';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
+import { randomInt } from 'crypto';
 import {
   app,
   BrowserWindow,
@@ -22,6 +23,77 @@ import { createRemoteCommandBridge } from './remoteCommandBridge';
 import { getRemoteConnectionOptions } from './remoteConnection';
 import { createRemoteControlServer } from './remoteControlServer';
 import { resolveTonalPadPath, validateTonalPadBank } from './tonalPadBank';
+
+const REMOTE_PIN_PATTERN = /^\d{4,6}$/;
+
+const generateRandomPin = (excludePin?: string): string => {
+  let candidate = String(randomInt(1000, 10000));
+  while (excludePin && candidate === excludePin) {
+    candidate = String(randomInt(1000, 10000));
+  }
+  return candidate;
+};
+
+const loadInitialRemoteSecurity = (): RemoteSecurityConfig => {
+  const rawConfig = readConfig()?.remoteSecurity;
+  const candidate =
+    rawConfig && typeof rawConfig === 'object' && !Array.isArray(rawConfig)
+      ? (rawConfig as Record<string, unknown>)
+      : null;
+
+  const requirePin = typeof candidate?.requirePin === 'boolean' ? candidate.requirePin : false;
+  const rawPin = typeof candidate?.pin === 'string' ? candidate.pin.trim() : '';
+  const pin = REMOTE_PIN_PATTERN.test(rawPin) ? rawPin : generateRandomPin();
+
+  return { requirePin, pin };
+};
+
+const sanitizeRemoteSecurityUpdate = (next: unknown, currentPin: string): RemoteSecurityConfig => {
+  if (!next || typeof next !== 'object' || Array.isArray(next)) {
+    throw new Error('Invalid remote security configuration');
+  }
+
+  const candidate = next as Record<string, unknown>;
+  if (typeof candidate.requirePin !== 'boolean') {
+    throw new Error('Invalid requirePin flag');
+  }
+
+  const requirePin = candidate.requirePin;
+  const rawPin = typeof candidate.pin === 'string' ? candidate.pin.trim() : '';
+
+  if (requirePin) {
+    if (rawPin.length === 0) {
+      return {
+        requirePin: true,
+        pin: generateRandomPin(currentPin)
+      };
+    }
+
+    if (!REMOTE_PIN_PATTERN.test(rawPin)) {
+      throw new Error('PIN must be 4 to 6 numeric digits');
+    }
+
+    return {
+      requirePin: true,
+      pin: rawPin
+    };
+  }
+
+  if (rawPin.length > 0 && !REMOTE_PIN_PATTERN.test(rawPin)) {
+    throw new Error('PIN must be 4 to 6 numeric digits');
+  }
+
+  const preservedPin = REMOTE_PIN_PATTERN.test(rawPin)
+    ? rawPin
+    : REMOTE_PIN_PATTERN.test(currentPin)
+      ? currentPin
+      : generateRandomPin();
+
+  return {
+    requirePin: false,
+    pin: preservedPin
+  };
+};
 
 // Global reference to main window
 let mainWindow: BrowserWindow | null = null;
@@ -237,14 +309,45 @@ app.whenReady().then(() => {
 
   setupPersistence();
 
+  let currentRemoteSecurity = loadInitialRemoteSecurity();
+
   const remoteControlServer = createRemoteControlServer({
-    onCommandRequest: (request) => remoteCommandBridge.dispatch(request)
+    onCommandRequest: (request) => remoteCommandBridge.dispatch(request),
+    initialSecurity: currentRemoteSecurity,
+    onClientsChange: (clients: RemoteClientInfo[]) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.send('remote-clients-changed', clients);
+    }
   });
   ipcMain.on('remote-command-response', (event, response: unknown) => {
     remoteCommandBridge.handleResponse(event.sender, response);
   });
   ipcMain.on('remote-state-update', (_event, state: RemoteState) => {
     remoteControlServer.updateState(state);
+  });
+
+  ipcMain.handle('get-remote-clients', () => {
+    return remoteControlServer.getConnectedClients();
+  });
+
+  ipcMain.handle('disconnect-remote-client', (_event, clientId: string) => {
+    if (typeof clientId !== 'string' || !clientId.trim()) return false;
+    return remoteControlServer.disconnectClient(clientId);
+  });
+
+  ipcMain.handle('get-remote-security', () => {
+    return currentRemoteSecurity;
+  });
+
+  ipcMain.handle('set-remote-security', (_event, next: RemoteSecurityConfig) => {
+    const sanitized = sanitizeRemoteSecurityUpdate(next, currentRemoteSecurity.pin);
+    currentRemoteSecurity = sanitized;
+    writeConfig({
+      ...(readConfig() || {}),
+      remoteSecurity: sanitized
+    });
+    remoteControlServer.setSecurityConfig(sanitized);
+    return sanitized;
   });
 
   ipcMain.handle('broadcast-settings-change', (event, config) => {

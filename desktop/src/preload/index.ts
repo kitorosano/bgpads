@@ -1,4 +1,10 @@
-import type { RemoteCommandRequest, RemoteCommandResponse, RemoteState } from '@bgpads/shared';
+import type {
+  RemoteClientInfo,
+  RemoteCommandRequest,
+  RemoteCommandResponse,
+  RemoteSecurityConfig,
+  RemoteState
+} from '@bgpads/shared';
 import { electronAPI } from '@electron-toolkit/preload';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { RemoteConnectionOptions, TonalPadBankValidation } from '../types';
@@ -24,6 +30,19 @@ const api = {
 
   getRemoteConnectionOptions: (): Promise<RemoteConnectionOptions> =>
     ipcRenderer.invoke('get-remote-connection-options'),
+
+  getRemoteClients: (): Promise<RemoteClientInfo[]> => ipcRenderer.invoke('get-remote-clients'),
+  disconnectRemoteClient: (clientId: string): Promise<boolean> =>
+    ipcRenderer.invoke('disconnect-remote-client', clientId),
+  onRemoteClientsChanged: (callback: (clients: RemoteClientInfo[]) => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent, clients: RemoteClientInfo[]) =>
+      callback(clients);
+    ipcRenderer.on('remote-clients-changed', subscription);
+    return () => ipcRenderer.removeListener('remote-clients-changed', subscription);
+  },
+  getRemoteSecurity: (): Promise<RemoteSecurityConfig> => ipcRenderer.invoke('get-remote-security'),
+  setRemoteSecurity: (config: RemoteSecurityConfig): Promise<RemoteSecurityConfig> =>
+    ipcRenderer.invoke('set-remote-security', config),
 
   updateRemoteState: (state: RemoteState): void => {
     ipcRenderer.send('remote-state-update', state);

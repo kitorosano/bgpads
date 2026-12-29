@@ -166,7 +166,28 @@ export const translations = {
       'Inicia Tailscale y conéctate a tu tailnet en este equipo, luego pulsa "Actualizar red". Tu teléfono también debe estar en la misma tailnet.',
     remoteLoadingNetwork: 'Detectando interfaces de red...',
     remoteInterfaceLabel: 'Interfaz',
-    remotePortLabel: 'Puerto'
+    remotePortLabel: 'Puerto',
+    remoteSecurityTitle: 'Seguridad LAN (PIN)',
+    remoteSecuritySubtitle: 'Protege el control remoto pidiendo un código PIN al conectar.',
+    remoteSecurityRequirePin: 'Requerir código PIN',
+    remoteSecurityEnabled: 'Protegido',
+    remoteSecurityDisabled: 'Abierto',
+    remoteSecurityPinLabel: 'PIN activo',
+    remoteSecurityCopyPin: 'Copiar PIN',
+    remoteSecurityRegeneratePin: 'Regenerar PIN',
+    remoteSecurityRegenerating: 'Generando...',
+    remoteSecurityPinHint:
+      'Al activar o regenerar el PIN, los dispositivos conectados deberán ingresar el nuevo código para seguir controlando.',
+    remoteClientsTitle: 'Dispositivos conectados',
+    remoteClientsSubtitle: 'Dispositivos conectados actualmente a este servidor remoto.',
+    remoteClientsEmptyTitle: 'Ningún dispositivo conectado',
+    remoteClientsEmptyBody:
+      'Escanea el código QR o abre la dirección desde tu teléfono para verlo aquí en tiempo real.',
+    remoteClientAuthenticated: 'Autenticado',
+    remoteClientPendingPin: 'Esperando PIN',
+    remoteClientDisconnect: 'Desconectar',
+    remoteClientDisconnecting: 'Desconectando...',
+    remoteClientUnknownDevice: 'Dispositivo desconocido'
   },
   en: {
     loading: 'Loading configuration and tracks.',
@@ -334,6 +355,27 @@ export const translations = {
       'Start Tailscale and connect to your tailnet on this computer, then click "Refresh network". Your phone must also be connected to the same tailnet.',
     remoteLoadingNetwork: 'Detecting network interfaces...',
     remoteInterfaceLabel: 'Interface',
-    remotePortLabel: 'Port'
+    remotePortLabel: 'Port',
+    remoteSecurityTitle: 'LAN Security (PIN)',
+    remoteSecuritySubtitle: 'Protect remote control by requiring a PIN code on connection.',
+    remoteSecurityRequirePin: 'Require PIN code',
+    remoteSecurityEnabled: 'Protected',
+    remoteSecurityDisabled: 'Open',
+    remoteSecurityPinLabel: 'Active PIN',
+    remoteSecurityCopyPin: 'Copy PIN',
+    remoteSecurityRegeneratePin: 'Regenerate PIN',
+    remoteSecurityRegenerating: 'Generating...',
+    remoteSecurityPinHint:
+      'When enabling or regenerating the PIN, connected devices must enter the new code to continue controlling.',
+    remoteClientsTitle: 'Connected Devices',
+    remoteClientsSubtitle: 'Devices currently connected to this remote server.',
+    remoteClientsEmptyTitle: 'No devices connected',
+    remoteClientsEmptyBody:
+      'Scan the QR code or open the URL on your phone to see it appear here in real time.',
+    remoteClientAuthenticated: 'Authenticated',
+    remoteClientPendingPin: 'Pending PIN',
+    remoteClientDisconnect: 'Disconnect',
+    remoteClientDisconnecting: 'Disconnecting...',
+    remoteClientUnknownDevice: 'Unknown device'
   }
 };

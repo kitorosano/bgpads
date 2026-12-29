@@ -12,6 +12,8 @@
   --rc-on-primary: var(--on-primary, #340090);
   --rc-secondary: var(--secondary, #00e3fd);
   --rc-tertiary: var(--tertiary, #ffd572);
+  --rc-danger: var(--danger, #f87171);
+  --rc-danger-surface: var(--danger-surface, rgba(248, 113, 113, 0.14));
   --rc-on-surface: var(--on-surface, #eceaea);
   --rc-on-surface-variant: var(--on-surface-variant, #adaaaa);
   --rc-outline-variant: var(--outline-variant, rgba(255, 255, 255, 0.15));
@@ -127,6 +129,16 @@ body.light .remote-page {
 
 .remote-page__btn--ghost:hover:not(:disabled) {
   background-color: var(--rc-surface-bright);
+}
+
+.remote-page__btn--danger {
+  border: none;
+  background-color: var(--rc-danger-surface);
+  color: var(--rc-danger);
+}
+
+.remote-page__btn--danger:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--rc-danger) 24%, transparent);
 }
 
 .remote-page__btn--compact {
@@ -505,6 +517,299 @@ body.light .remote-page {
   color: var(--rc-on-surface-variant);
 }
 
+/* Shared section headers inside tonal cards */
+.remote-page__section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.remote-page__section-heading-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.remote-page__section-title {
+  margin: 0;
+  font-family: var(--rc-font-display);
+  font-size: 1.04rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--rc-on-surface);
+}
+
+.remote-page__section-subtitle {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--rc-on-surface-variant);
+}
+
+/* LAN Security (PIN) card */
+.remote-page__security-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.remote-page .hw-switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.remote-page__security-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-family: var(--rc-font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.remote-page__security-pill--enabled {
+  background-color: var(--rc-secondary-surface);
+  color: var(--rc-secondary);
+}
+
+.remote-page__security-pill--disabled {
+  background-color: var(--rc-surface-low);
+  color: var(--rc-on-surface-variant);
+}
+
+.remote-page__security-body {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.remote-page__pin-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--rc-radius-md);
+  background-color: var(--rc-surface-low);
+}
+
+.remote-page__pin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.remote-page__pin-well {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border-radius: var(--rc-radius-md);
+  background-color: var(--rc-surface-lowest);
+  box-shadow: var(--rc-inset-highlight);
+}
+
+.remote-page__pin-code {
+  font-family: var(--rc-font-display);
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  color: var(--rc-on-surface);
+}
+
+.remote-page__pin-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Connected Devices card */
+.remote-page__count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background-color: var(--rc-surface-low);
+  color: var(--rc-on-surface-variant);
+  font-family: var(--rc-font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.remote-page__count-badge--active {
+  background-color: var(--rc-secondary-surface);
+  color: var(--rc-secondary);
+}
+
+.remote-page__clients-empty {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border-radius: var(--rc-radius-md);
+  background-color: var(--rc-surface-low);
+}
+
+.remote-page__clients-empty-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--rc-radius-md);
+  background-color: var(--rc-surface-lowest);
+  box-shadow: var(--rc-inset-highlight);
+  color: var(--rc-on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remote-page__clients-empty-title {
+  margin: 0;
+  font-family: var(--rc-font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--rc-on-surface);
+}
+
+.remote-page__clients-empty-body {
+  margin: 0;
+  max-width: 380px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--rc-on-surface-variant);
+}
+
+.remote-page__clients-list {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.remote-page__client-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--rc-radius-md);
+  background-color: var(--rc-surface-low);
+  transition: background-color 0.15s ease;
+}
+
+.remote-page__client-row:hover {
+  background-color: var(--rc-surface-bright);
+}
+
+.remote-page__client-icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--rc-radius-md);
+  background-color: var(--rc-surface-lowest);
+  box-shadow: var(--rc-inset-highlight);
+  color: var(--rc-on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remote-page__client-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.remote-page__client-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.remote-page__client-name {
+  font-family: var(--rc-font-sans);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--rc-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-page__auth-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  font-family: var(--rc-font-sans);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.remote-page__auth-badge--authenticated {
+  background-color: var(--rc-secondary-surface);
+  color: var(--rc-secondary);
+}
+
+.remote-page__auth-badge--pending {
+  background-color: var(--rc-tertiary-surface);
+  color: var(--rc-tertiary);
+}
+
+.remote-page__client-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--rc-on-surface-variant);
+  min-width: 0;
+}
+
+.remote-page__client-ip {
+  font-family: var(--rc-font-display);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.remote-page__client-sep {
+  opacity: 0.55;
+}
+
+.remote-page__client-time {
+  font-family: var(--rc-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 560px) {
   .remote-page__connection-grid {
     grid-template-columns: 1fr;
@@ -513,6 +818,10 @@ body.light .remote-page {
 
   .remote-page__qr-column {
     align-items: center;
+  }
+
+  .remote-page__client-row {
+    flex-wrap: wrap;
   }
 }
 

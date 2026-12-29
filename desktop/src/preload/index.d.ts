@@ -1,4 +1,10 @@
-import type { RemoteCommandRequest, RemoteCommandResponse, RemoteState } from '@bgpads/shared';
+import type {
+  RemoteClientInfo,
+  RemoteCommandRequest,
+  RemoteCommandResponse,
+  RemoteSecurityConfig,
+  RemoteState
+} from '@bgpads/shared';
 import { ElectronAPI } from '@electron-toolkit/preload';
 import type { RemoteConnectionOptions, TonalPadBankValidation } from '../types';
 
@@ -21,6 +27,12 @@ declare global {
       resolveTonalPadPath: (directoryPath: string, key: string) => Promise<string>;
 
       getRemoteConnectionOptions: () => Promise<RemoteConnectionOptions>;
+
+      getRemoteClients: () => Promise<RemoteClientInfo[]>;
+      disconnectRemoteClient: (clientId: string) => Promise<boolean>;
+      onRemoteClientsChanged: (callback: (clients: RemoteClientInfo[]) => void) => () => void;
+      getRemoteSecurity: () => Promise<RemoteSecurityConfig>;
+      setRemoteSecurity: (config: RemoteSecurityConfig) => Promise<RemoteSecurityConfig>;
 
       updateRemoteState: (state: RemoteState) => void;
 
