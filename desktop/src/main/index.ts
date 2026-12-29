@@ -15,6 +15,7 @@ import {
 } from '../constants';
 import { translations } from '../i18n';
 import type { Language } from '../types';
+import { setupAutoUpdater } from './autoUpdater';
 import { readConfig, setupPersistence, writeConfig } from './persistence';
 import { createRemoteCommandBridge } from './remoteCommandBridge';
 import { getRemoteConnectionOptions } from './remoteConnection';
@@ -379,6 +380,7 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  setupAutoUpdater(() => mainWindow);
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the
