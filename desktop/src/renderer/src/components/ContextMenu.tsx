@@ -25,6 +25,7 @@ interface Props {
   position: { x: number; y: number };
   isPlaying: boolean;
   isFadingOut: boolean;
+  isMissing?: boolean;
   onClose: () => void;
   onUpdate: (updatedTrack: AudioTrack) => void;
   onRemove: () => void;
@@ -40,6 +41,7 @@ export const ContextMenu = ({
   position,
   isPlaying,
   isFadingOut,
+  isMissing = false,
   onClose,
   onUpdate,
   onRemove,
@@ -252,12 +254,16 @@ export const ContextMenu = ({
             <label className="menu-label">{t('source')}</label>
             <button
               type="button"
-              className="browse-btn"
+              className={`browse-btn ${isMissing ? 'browse-btn--missing' : ''}`}
               onClick={onChangeFile}
               title={customFilePath ?? ''}
               disabled={isTrackActive}
             >
-              {customFilePath ? truncateFilename(customFilePath) : t('browse')}
+              {isMissing
+                ? t('relocateFile')
+                : customFilePath
+                  ? truncateFilename(customFilePath)
+                  : t('browse')}
             </button>
           </div>
         </div>

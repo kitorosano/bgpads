@@ -18,6 +18,12 @@ import { DEFAULT_LANGUAGE, MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from 
 import { translations } from '../i18n';
 import type { Language } from '../types';
 import { setupAutoUpdater } from './autoUpdater';
+import {
+  checkFilesExist,
+  searchMissingFilesInDirectory,
+  selectReplacementAudioFile,
+  type MissingFileSearchEntry
+} from './fileRelocation';
 import { readConfig, setupPersistence, writeConfig } from './persistence';
 import { createRemoteCommandBridge } from './remoteCommandBridge';
 import { getRemoteConnectionOptions } from './remoteConnection';
@@ -471,6 +477,52 @@ app.whenReady().then(() => {
 
   ipcMain.handle('resolve-tonal-pad-path', (_event, directoryPath: string, key: string) => {
     return resolveTonalPadPath(directoryPath, key);
+  });
+
+  ipcMain.handle('check-files-exist', async (_event, paths: unknown) => {
+    if (!Array.isArray(paths)) {
+      return {};
+    }
+
+    const validPaths = paths.filter(
+      (p): p is string => typeof p === 'string' && p.trim().length > 0
+    );
+    return await checkFilesExist(validPaths);
+  });
+
+  ipcMain.handle('select-replacement-audio-file', async (_event, defaultPath: unknown) => {
+    const safeDefaultPath =
+      typeof defaultPath === 'string' && defaultPath.trim().length > 0 ? defaultPath : undefined;
+    return await selectReplacementAudioFile(mainWindow, safeDefaultPath);
+  });
+
+  ipcMain.handle('search-missing-files-in-directory', async (_event, entries: unknown) => {
+    if (!Array.isArray(entries)) {
+      return null;
+    }
+
+    const validEntries: MissingFileSearchEntry[] = [];
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const candidate = entry as Record<string, unknown>;
+      if (
+        typeof candidate.trackId === 'string' &&
+        candidate.trackId.length > 0 &&
+        typeof candidate.originalPath === 'string' &&
+        candidate.originalPath.trim().length > 0
+      ) {
+        validEntries.push({
+          trackId: candidate.trackId,
+          originalPath: candidate.originalPath
+        });
+      }
+    }
+
+    if (validEntries.length === 0) {
+      return null;
+    }
+
+    return await searchMissingFilesInDirectory(mainWindow, validEntries);
   });
 
   ipcMain.handle('get-remote-connection-options', () => {

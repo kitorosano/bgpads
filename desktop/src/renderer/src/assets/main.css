@@ -2271,3 +2271,360 @@ input[type='color'] {
     animation: none;
   }
 }
+
+/* Missing Files State (AudioButton & ContextMenu) */
+.audio-button-container.missing {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  background-color: color-mix(in srgb, var(--danger) 7%, var(--surface-container-highest));
+}
+
+.audio-button-container.missing:hover {
+  border-color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 12%, var(--surface-bright));
+}
+
+.audio-button-container.missing .track-name {
+  opacity: 0.78;
+}
+
+.missing-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background-color: var(--danger-surface);
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.missing-text {
+  color: var(--danger);
+  font-family: var(--font-sans);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.browse-btn--missing {
+  background-color: var(--danger-surface);
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.browse-btn--missing:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--danger) 24%, transparent);
+}
+
+/* OBS-Style Missing Audio Files Modal */
+.missing-files-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-color: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+body.light .missing-files-backdrop {
+  background-color: rgba(22, 22, 24, 0.42);
+}
+
+.missing-files-modal {
+  width: 100%;
+  max-width: 720px;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-container-low);
+  border: 1px solid var(--outline-variant);
+  box-shadow: var(--ambient-shadow);
+  color: var(--on-surface);
+}
+
+.missing-files-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.missing-files-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.missing-files-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background-color: var(--danger-surface);
+  color: var(--danger);
+  flex-shrink: 0;
+}
+
+.missing-files-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--on-surface);
+}
+
+.missing-files-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background-color: var(--danger-surface);
+  color: var(--danger);
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.missing-files-description {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--on-surface-variant);
+}
+
+.missing-files-tonal-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--tertiary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tertiary) 32%, transparent);
+}
+
+.missing-files-tonal-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  line-height: 1.38;
+  color: var(--tertiary);
+}
+
+.missing-files-banner-btn {
+  flex-shrink: 0;
+  padding: 7px 10px;
+  font-size: 0.76rem;
+}
+
+.missing-files-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.missing-files-search-btn {
+  font-size: 0.8rem;
+  padding: 8px 12px;
+}
+
+.missing-files-search-summary {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-container-highest);
+  color: var(--secondary);
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.missing-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-container-lowest);
+  box-shadow: var(--recessed-shadow);
+}
+
+.missing-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-container-high);
+  border: 1px solid transparent;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    opacity 0.14s ease;
+}
+
+.missing-file-row.is-focused {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.missing-file-row.is-relocated {
+  background-color: color-mix(in srgb, var(--secondary) 7%, var(--surface-container-high));
+  border-color: color-mix(in srgb, var(--secondary) 28%, transparent);
+}
+
+.missing-file-row.is-remove {
+  opacity: 0.62;
+  background-color: var(--surface-container-low);
+}
+
+.missing-file-row.is-remove .missing-file-name,
+.missing-file-row.is-remove .missing-file-path {
+  text-decoration: line-through;
+}
+
+.missing-file-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.missing-file-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.missing-file-name {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.missing-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.missing-status-pill--missing {
+  background-color: var(--danger-surface);
+  color: var(--danger);
+}
+
+.missing-status-pill--relocated {
+  background-color: color-mix(in srgb, var(--secondary) 14%, transparent);
+  color: var(--secondary);
+}
+
+.missing-status-pill--remove {
+  background-color: var(--surface-bright);
+  color: var(--on-surface-variant);
+}
+
+.missing-file-path,
+.missing-file-new-path {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.missing-file-path {
+  color: var(--on-surface-variant);
+}
+
+.missing-file-new-path {
+  color: var(--secondary);
+  font-weight: 500;
+}
+
+.missing-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.missing-row-btn {
+  padding: 7px 10px;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.missing-files-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.missing-files-footer-meta {
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  color: var(--on-surface-variant);
+}
+
+.missing-files-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .missing-file-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .missing-file-actions {
+    justify-content: flex-end;
+  }
+
+  .missing-files-tonal-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

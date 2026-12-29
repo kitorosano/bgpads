@@ -22,6 +22,12 @@ declare global {
       saveTracksFile: (content: string) => Promise<boolean>;
       loadTracksFile: () => Promise<any>;
 
+      checkFilesExist: (paths: string[]) => Promise<Record<string, boolean>>;
+      selectReplacementAudioFile: (defaultPath?: string) => Promise<string | null>;
+      searchMissingFilesInDirectory: (
+        entries: Array<{ trackId: string; originalPath: string }>
+      ) => Promise<{ directory: string; matches: Record<string, string> } | null>;
+
       selectTonalPadBank: () => Promise<TonalPadBankValidation | null>;
       validateTonalPadBank: (path: string) => Promise<TonalPadBankValidation>;
       watchTonalPadBank: (path: string) => Promise<void>;

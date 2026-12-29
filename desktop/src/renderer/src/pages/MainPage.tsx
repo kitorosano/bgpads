@@ -23,6 +23,8 @@ import {
 } from '@bgpads/shared';
 import { AddPadFab } from '@renderer/components/AddPadFab';
 import { Loading } from '@renderer/components/Loading';
+import { MissingFilesModal } from '@renderer/components/MissingFilesModal';
+import { useMissingFiles } from '@renderer/hooks/useMissingFiles';
 import { usePlaybackActions } from '@renderer/hooks/usePlaybackActions';
 import { useRemoteControl } from '@renderer/hooks/useRemoteControl';
 import { useTonalPadBank } from '@renderer/hooks/useTonalPadBank';
@@ -56,6 +58,7 @@ export const MainPage = ({
     tracksOutputDeviceId,
     tracksOutputDeviceLabel,
     tonalPadBankPath,
+    autoAssignPositionBasedShortcuts,
     fadeOutDuration: configFadeOut,
     isLoading,
     bpm,
@@ -131,13 +134,38 @@ export const MainPage = ({
     updateConfig
   });
 
+  const {
+    missingTrackIds,
+    modalState,
+    isSearching,
+    checkImportedTracks,
+    replaceItem,
+    toggleRemoveItem,
+    searchInFolder,
+    confirmModal,
+    dismissModal,
+    openModalForTrack,
+    markTrackRelocated
+  } = useMissingFiles({
+    tracks,
+    setTracks,
+    isLoading,
+    bpm,
+    timeSignature,
+    tonalPadBankPath,
+    autoAssignPositionBasedShortcuts,
+    playingTrackId: isPlaying,
+    fadingOutTrackId
+  });
+
   useTrackPreloader({
     tracks,
     preload,
     retain,
     release,
     releaseUnreferenced,
-    tonalPadBankPath
+    tonalPadBankPath,
+    missingTrackIds
   });
 
   const parsedMeter = useMemo(() => parseTimeSignature(timeSignature), [timeSignature]);
@@ -529,9 +557,21 @@ export const MainPage = ({
     clearTracks(protectedTrackIds);
   }, [isPlaying, fadingOutTrackId, clearTracks]);
 
+  const handlePlayOrRelocate = useCallback(
+    (trackId: string) => {
+      if (missingTrackIds.has(trackId)) {
+        openModalForTrack(trackId);
+        return;
+      }
+
+      playTrack(trackId);
+    },
+    [missingTrackIds, openModalForTrack, playTrack]
+  );
+
   useTracksMenu({
     tracks,
-    setTracks,
+    onImportTracks: checkImportedTracks,
     onAddFiles: handleAddFiles,
     onClearTracks: handleClearTracks
   });
@@ -570,9 +610,9 @@ export const MainPage = ({
   useTrackShortcuts({
     tracks,
     metronomeShortcut,
-    onTrackShortcut: (track) => playTrack(track.id),
+    onTrackShortcut: (track) => handlePlayOrRelocate(track.id),
     onMetronomeShortcut: metronome.toggle,
-    enabled: isActiveView && !isRecordingShortcut
+    enabled: isActiveView && !isRecordingShortcut && modalState === null
   });
 
   useEffect(() => {
@@ -609,6 +649,7 @@ export const MainPage = ({
     if (!filePaths || filePaths.length === 0) return;
 
     changeTrackFile(trackId, filePaths[0]);
+    markTrackRelocated(trackId, filePaths[0]);
 
     setContextMenu(null);
   };
@@ -659,6 +700,7 @@ export const MainPage = ({
             isPlaying={isPlaying === track.id}
             isLoading={loadingTrackIds.has(track.id)}
             isFadingOut={fadingOutTrackId === track.id}
+            isMissing={missingTrackIds.has(track.id)}
             fadeOutDuration={configFadeOut}
             draggable
             isDragging={draggedTrackId === track.id}
@@ -669,7 +711,7 @@ export const MainPage = ({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            onPlay={playTrack}
+            onPlay={handlePlayOrRelocate}
             onOpenContextMenu={handleContextMenu}
           />
         ))}
@@ -682,6 +724,7 @@ export const MainPage = ({
           position={contextMenu.position}
           isPlaying={isPlaying === contextMenu.trackId}
           isFadingOut={fadingOutTrackId === contextMenu.trackId}
+          isMissing={missingTrackIds.has(contextMenu.trackId)}
           onUpdate={handleUpdateTrack}
           onClose={() => setContextMenu(null)}
           onRemove={() => handleRemoveTrack(contextMenu.trackId)}
@@ -689,6 +732,23 @@ export const MainPage = ({
           onStop={stopPlayback}
           onShortcutRecordingChange={setIsRecordingShortcut}
           onShortcutChange={(key) => updateTrackShortcut(contextMenu.trackId, key)}
+        />
+      )}
+
+      {modalState && (
+        <MissingFilesModal
+          mode={modalState.mode}
+          items={modalState.items}
+          hasTonalWithoutBank={modalState.hasTonalWithoutBank}
+          lastSearchSummary={modalState.lastSearchSummary}
+          isSearching={isSearching}
+          focusedTrackId={modalState.focusedTrackId}
+          onReplaceItem={replaceItem}
+          onToggleRemoveItem={toggleRemoveItem}
+          onSearchInFolder={searchInFolder}
+          onOpenPadSettings={onOpenPadSettings}
+          onConfirm={confirmModal}
+          onDismiss={dismissModal}
         />
       )}
     </div>

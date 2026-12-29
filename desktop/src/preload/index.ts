@@ -21,6 +21,15 @@ const api = {
     ipcRenderer.invoke('save-tracks-file', content),
   loadTracksFile: (): Promise<Electron.IpcRendererEvent> => ipcRenderer.invoke('load-tracks-file'),
 
+  checkFilesExist: (paths: string[]): Promise<Record<string, boolean>> =>
+    ipcRenderer.invoke('check-files-exist', paths),
+  selectReplacementAudioFile: (defaultPath?: string): Promise<string | null> =>
+    ipcRenderer.invoke('select-replacement-audio-file', defaultPath),
+  searchMissingFilesInDirectory: (
+    entries: Array<{ trackId: string; originalPath: string }>
+  ): Promise<{ directory: string; matches: Record<string, string> } | null> =>
+    ipcRenderer.invoke('search-missing-files-in-directory', entries),
+
   selectTonalPadBank: (): Promise<TonalPadBankValidation | null> =>
     ipcRenderer.invoke('select-tonal-pad-bank'),
   validateTonalPadBank: (path: string): Promise<TonalPadBankValidation> =>

@@ -9,6 +9,7 @@ interface AudioButtonProps {
   isPlaying: boolean;
   isLoading?: boolean;
   isFadingOut?: boolean;
+  isMissing?: boolean;
   fadeOutDuration?: number; // seconds
   onPlay: (trackId: string) => void;
   onOpenContextMenu: (trackId: string, index: number, e: React.MouseEvent) => void;
@@ -36,6 +37,7 @@ const AudioButtonComponent = ({
   isPlaying,
   isLoading,
   isFadingOut = false,
+  isMissing = false,
   fadeOutDuration = 2,
   onPlay,
   onOpenContextMenu,
@@ -102,7 +104,7 @@ const AudioButtonComponent = ({
 
   return (
     <div
-      className={`audio-button-container ${isPlaying ? 'playing' : ''} ${isFadingOut ? 'fading' : ''} ${isDragging ? 'dragging' : ''} ${isDragOver ? 'drag-over' : ''}`}
+      className={`audio-button-container ${isPlaying ? 'playing' : ''} ${isFadingOut ? 'fading' : ''} ${isMissing ? 'missing' : ''} ${isDragging ? 'dragging' : ''} ${isDragOver ? 'drag-over' : ''}`}
       style={
         {
           '--button-color': track.color,
@@ -127,6 +129,29 @@ const AudioButtonComponent = ({
             {t('pad')} {(index + 1).toString().padStart(2, '0')}
           </span>
           <div className="pad-header-badges">
+            {isMissing && (
+              <span
+                className="missing-badge"
+                title={t('missingFileBadge')}
+                aria-label={t('missingFileBadge')}
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              </span>
+            )}
             {track.loop && (
               <span className="loop-badge" title={t('loopEnabled')} aria-label={t('loopEnabled')}>
                 <svg
@@ -161,6 +186,8 @@ const AudioButtonComponent = ({
               </span>
             ) : isFadingOut ? (
               <span className="fading-text">{t('fading')}</span>
+            ) : isMissing ? (
+              <span className="missing-text">{t('missingFileShort')}</span>
             ) : (
               <span className="ready-text">{t('ready')}</span>
             )}
