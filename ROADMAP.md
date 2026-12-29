@@ -190,7 +190,7 @@ Registro vivo y numerado de etapas implementadas, planificadas y futuras del mon
 
 ## Etapa 8 — Control Remoto vía Internet (WSS Relay)
 
-> **Estado:** 🟠 En progreso (`8.1–8.6` completadas, `8.7` artefactos listos; falta inspección/deploy VPS y validación E2E `8.8`) · **Versión objetivo:** `v4.0.0` · **Prioridad:** P1 · Alta
+> **Estado:** 🟠 En progreso (`8.0–8.7` completadas; falta validación E2E `8.8`) · **Versión objetivo:** `v4.0.0` · **Prioridad:** P1 · Alta
 > Incorpora control remoto entre redes distintas mediante un WebSocket Secure Relay (WSS) alojado en VPS propio. Complementa el control local existente sin reemplazarlo ni hacerlo dependiente de Internet.
 
 **Principio rector:** el VPS actúa exclusivamente como intermediario de mensajería. No ejecuta lógica musical, no administra el estado interno de los pads y nunca es obligatorio para usar BGPads en red local.
@@ -369,7 +369,7 @@ relay/
 - [x] Crear `relay/Dockerfile` (build multi-stage, usuario no-root, healthcheck).
 - [x] Crear `relay/docker-compose.yml` conectado a la red externa verificada de Traefik 2.11 (puerto interno sin publicar al host, `restart: unless-stopped`, labels HTTPS/WSS).
 - [x] Crear `relay/.env.example` sin secretos reales y documentar variables, DNS y comandos de operación (iniciar, detener, actualizar, logs y `/health`).
-- [ ] Desplegar en el VPS y validar certificado TLS, healthcheck y logs limpios (sin tokens ni credenciales).
+- [x] Desplegar en el VPS y validar certificado TLS (`TLS:0`), healthcheck (`healthy`, `HTTP:200`) y logs limpios (sin tokens ni credenciales).
 
 #### 8.8 Validación y pruebas de aceptación
 - [ ] 1. Un desktop se conecta al Relay desde una red doméstica.
