@@ -21,6 +21,7 @@ interface Props {
 
   tracks: AudioTrack[];
   playingTrackId: string | null;
+  loadingTrackIds: string[];
   availableTonalKeys: TonalPadKey[];
 
   fadingOutTrackId: string | null;
@@ -65,6 +66,7 @@ interface Props {
 interface NonProgressSnapshot {
   tracks: AudioTrack[];
   playingTrackId: string | null;
+  loadingTrackIds: string[];
   availableTonalKeys: TonalPadKey[];
   fadingOutTrackId: string | null;
   fadeOutDuration: number;
@@ -101,6 +103,7 @@ const areSnapshotsEqual = (
   return (
     prev.tracks === next.tracks &&
     prev.playingTrackId === next.playingTrackId &&
+    shallowArrayEqual(prev.loadingTrackIds, next.loadingTrackIds) &&
     shallowArrayEqual(prev.availableTonalKeys, next.availableTonalKeys) &&
     prev.fadingOutTrackId === next.fadingOutTrackId &&
     prev.fadeOutDuration === next.fadeOutDuration &&
@@ -123,6 +126,7 @@ export const useRemoteControl = ({
   isReady,
   tracks,
   playingTrackId,
+  loadingTrackIds,
   availableTonalKeys,
   fadingOutTrackId,
   fadeOutDuration,
@@ -163,6 +167,7 @@ export const useRemoteControl = ({
   const latestPropsRef = useRef<NonProgressSnapshot>({
     tracks,
     playingTrackId,
+    loadingTrackIds,
     availableTonalKeys,
     fadingOutTrackId,
     fadeOutDuration,
@@ -183,6 +188,7 @@ export const useRemoteControl = ({
   latestPropsRef.current = {
     tracks,
     playingTrackId,
+    loadingTrackIds,
     availableTonalKeys,
     fadingOutTrackId,
     fadeOutDuration,
@@ -222,6 +228,7 @@ export const useRemoteControl = ({
     return {
       tracks: cachedRemoteTracksRef.current,
       playingTrackId: snap.playingTrackId,
+      loadingTrackIds: snap.loadingTrackIds,
       availableTonalKeys: snap.availableTonalKeys,
       fadingOutTrackId: snap.fadingOutTrackId,
       fadeOutDuration: snap.fadeOutDuration,
@@ -436,6 +443,7 @@ export const useRemoteControl = ({
     const currentSnapshot: NonProgressSnapshot = {
       tracks,
       playingTrackId,
+      loadingTrackIds,
       availableTonalKeys,
       fadingOutTrackId,
       fadeOutDuration,
@@ -463,6 +471,7 @@ export const useRemoteControl = ({
     hasAuthenticatedClients,
     tracks,
     playingTrackId,
+    loadingTrackIds,
     availableTonalKeys,
     fadingOutTrackId,
     fadeOutDuration,

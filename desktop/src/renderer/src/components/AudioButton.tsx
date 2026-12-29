@@ -10,6 +10,7 @@ interface AudioButtonProps {
   isLoading?: boolean;
   isFadingOut?: boolean;
   isMissing?: boolean;
+  missingReason?: 'file' | 'tonal' | null;
   fadeOutDuration?: number; // seconds
   onPlay: (trackId: string) => void;
   onOpenContextMenu: (trackId: string, index: number, e: React.MouseEvent) => void;
@@ -38,6 +39,7 @@ const AudioButtonComponent = ({
   isLoading,
   isFadingOut = false,
   isMissing = false,
+  missingReason = null,
   fadeOutDuration = 2,
   onPlay,
   onOpenContextMenu,
@@ -102,9 +104,18 @@ const AudioButtonComponent = ({
     }
   };
 
+  const effectiveMissing = isMissing || Boolean(missingReason);
+  const missingBadgeText =
+    missingReason === 'tonal' && track.source.type === 'tonal'
+      ? t('missingTonalBadge').replace('{key}', track.source.key)
+      : t('missingFileBadge');
+  const missingShortText =
+    missingReason === 'tonal' ? t('unavailableTonalShort') : t('missingFileShort');
+
   return (
     <div
-      className={`audio-button-container ${isPlaying ? 'playing' : ''} ${isFadingOut ? 'fading' : ''} ${isMissing ? 'missing' : ''} ${isDragging ? 'dragging' : ''} ${isDragOver ? 'drag-over' : ''}`}
+      data-track-id={track.id}
+      className={`audio-button-container ${isPlaying ? 'playing' : ''} ${isFadingOut ? 'fading' : ''} ${effectiveMissing ? 'missing' : ''} ${isDragging ? 'dragging' : ''} ${isDragOver ? 'drag-over' : ''}`}
       style={
         {
           '--button-color': track.color,
@@ -129,11 +140,11 @@ const AudioButtonComponent = ({
             {t('pad')} {(index + 1).toString().padStart(2, '0')}
           </span>
           <div className="pad-header-badges">
-            {isMissing && (
+            {effectiveMissing && (
               <span
                 className="missing-badge"
-                title={t('missingFileBadge')}
-                aria-label={t('missingFileBadge')}
+                title={missingBadgeText}
+                aria-label={missingBadgeText}
               >
                 <svg
                   width="12"
@@ -186,8 +197,8 @@ const AudioButtonComponent = ({
               </span>
             ) : isFadingOut ? (
               <span className="fading-text">{t('fading')}</span>
-            ) : isMissing ? (
-              <span className="missing-text">{t('missingFileShort')}</span>
+            ) : effectiveMissing ? (
+              <span className="missing-text">{missingShortText}</span>
             ) : (
               <span className="ready-text">{t('ready')}</span>
             )}

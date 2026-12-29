@@ -219,7 +219,12 @@ export const translations = {
     missingFilesApplyChanges: 'Aplicar cambios',
     missingFileBadge: 'Archivo faltante — clic para relocalizar',
     missingFileShort: 'FALTANTE',
-    relocateFile: 'Relocalizar archivo'
+    relocateFile: 'Relocalizar archivo',
+    missingTonalBadge: 'Pad tonal {key} no disponible en el banco actual — clic para opciones',
+    unavailableTonalShort: 'NO DISPONIBLE',
+    missingTonalDescription:
+      'El pad tonal {key} no está disponible en el banco actual. Cambia el archivo fuente, elige otro banco tonal o agrega el archivo faltante a la carpeta del banco.',
+    changeSourceFile: 'Cambiar archivo fuente'
   },
   en: {
     loading: 'Loading configuration and tracks.',
@@ -439,6 +444,11 @@ export const translations = {
     missingFilesApplyChanges: 'Apply changes',
     missingFileBadge: 'Missing file — click to relocate',
     missingFileShort: 'MISSING',
-    relocateFile: 'Relocate file'
+    relocateFile: 'Relocate file',
+    missingTonalBadge: 'Tonal pad {key} is unavailable in the current bank — click for options',
+    unavailableTonalShort: 'UNAVAILABLE',
+    missingTonalDescription:
+      'Tonal pad {key} is not available in the current bank. Change the source file, pick another tonal bank, or add the missing tone file to the bank folder.',
+    changeSourceFile: 'Change source file'
   }
 };

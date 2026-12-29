@@ -26,6 +26,8 @@ interface Props {
   isPlaying: boolean;
   isFadingOut: boolean;
   isMissing?: boolean;
+  missingReason?: 'file' | 'tonal' | null;
+  onOpenPadSettings?: () => void;
   onClose: () => void;
   onUpdate: (updatedTrack: AudioTrack) => void;
   onRemove: () => void;
@@ -42,6 +44,8 @@ export const ContextMenu = ({
   isPlaying,
   isFadingOut,
   isMissing = false,
+  missingReason = null,
+  onOpenPadSettings,
   onClose,
   onUpdate,
   onRemove,
@@ -117,6 +121,12 @@ export const ContextMenu = ({
     };
   }, [onShortcutRecordingChange]);
 
+  const customFilePath = track.source.type === 'file' ? track.source.path : null;
+  const effectiveMissing = isMissing || Boolean(missingReason);
+  const isTonalUnavailable = missingReason === 'tonal' && track.source.type === 'tonal';
+  const isTrackActive = isPlaying || isFadingOut;
+  const isLoopEnabled = Boolean(track.loop);
+
   // Boundary detection
   useLayoutEffect(() => {
     if (!menuRef.current) return;
@@ -129,16 +139,12 @@ export const ContextMenu = ({
     const newPos = calculateMenuPosition(position, menuDimensions, windowDimensions);
 
     setAdjustedPosition(newPos);
-  }, [position, normalizedTrackTimeSignature]);
+  }, [position, normalizedTrackTimeSignature, isTonalUnavailable]);
 
   const handleRecordShortcutClick = () => {
     setIsRecording(true);
     onShortcutRecordingChange(true);
   };
-
-  const customFilePath = track.source.type === 'file' ? track.source.path : null;
-  const isTrackActive = isPlaying || isFadingOut;
-  const isLoopEnabled = Boolean(track.loop);
 
   const padNumber = (index + 1).toString().padStart(2, '0');
   const title = `${t('editPad')} ${padNumber}`;
@@ -183,6 +189,44 @@ export const ContextMenu = ({
           </svg>
         </button>
       </div>
+
+      {isTonalUnavailable && track.source.type === 'tonal' && (
+        <div className="context-menu-warning" role="alert">
+          <div className="context-menu-warning-content">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="context-menu-warning-icon"
+              aria-hidden="true"
+            >
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <p className="context-menu-warning-text">
+              {t('missingTonalDescription').replace('{key}', track.source.key)}
+            </p>
+          </div>
+          {onOpenPadSettings && (
+            <button
+              type="button"
+              className="context-menu-warning-btn"
+              onClick={() => {
+                onClose();
+                onOpenPadSettings();
+              }}
+            >
+              {t('configureTonalBank')}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="context-menu-section">
         <div className="menu-group">
@@ -254,16 +298,18 @@ export const ContextMenu = ({
             <label className="menu-label">{t('source')}</label>
             <button
               type="button"
-              className={`browse-btn ${isMissing ? 'browse-btn--missing' : ''}`}
+              className={`browse-btn ${effectiveMissing ? 'browse-btn--missing' : ''}`}
               onClick={onChangeFile}
               title={customFilePath ?? ''}
               disabled={isTrackActive}
             >
-              {isMissing
-                ? t('relocateFile')
-                : customFilePath
-                  ? truncateFilename(customFilePath)
-                  : t('browse')}
+              {isTonalUnavailable
+                ? t('changeSourceFile')
+                : effectiveMissing
+                  ? t('relocateFile')
+                  : customFilePath
+                    ? truncateFilename(customFilePath)
+                    : t('browse')}
             </button>
           </div>
         </div>
