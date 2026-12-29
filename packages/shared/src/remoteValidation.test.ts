@@ -2,22 +2,34 @@ import { describe, expect, it } from 'vitest';
 import { MAX_BPM, MAX_TRACK_VOLUME, MIN_BPM, MIN_TRACK_VOLUME } from './audio.js';
 import { MAX_METRONOME_VOLUME, MIN_METRONOME_VOLUME } from './metronome.js';
 import type {
+  RemoteAuthChallenge,
+  RemoteAuthRequest,
+  RemoteAuthResult,
   RemoteCommand,
   RemoteCommandRequest,
   RemoteCommandResponse,
   RemoteState
 } from './remote.js';
 import {
+  parseRemoteAuthChallenge,
+  parseRemoteAuthRequest,
+  parseRemoteAuthResult,
   parseRemoteCommand,
   parseRemoteCommandRequest,
   parseRemoteCommandResponse,
   parseRemoteState,
+  serializeRemoteAuthChallenge,
+  serializeRemoteAuthRequest,
+  serializeRemoteAuthResult,
   serializeRemoteCommand,
   serializeRemoteCommandRequest,
   serializeRemoteCommandResponse,
   serializeRemoteState
 } from './remoteProtocol.js';
 import {
+  isRemoteAuthChallenge,
+  isRemoteAuthRequest,
+  isRemoteAuthResult,
   isRemoteCommand,
   isRemoteCommandRequest,
   isRemoteCommandResponse,
@@ -1000,5 +1012,159 @@ describe('remoteProtocol', () => {
       ).toBeNull();
       expect(parseRemoteCommandResponse(JSON.stringify(validRequest))).toBeNull();
     });
+  });
+
+  describe('auth challenge serialize/parse', () => {
+    it('should serialize and parse a valid auth challenge', () => {
+      const challenge: RemoteAuthChallenge = { type: 'auth.required' };
+      expect(parseRemoteAuthChallenge(serializeRemoteAuthChallenge(challenge))).toEqual(challenge);
+    });
+
+    it('should return null for malformed JSON or invalid challenge payloads', () => {
+      expect(parseRemoteAuthChallenge('{invalid-json')).toBeNull();
+      expect(parseRemoteAuthChallenge(JSON.stringify({ type: 'auth.pin', pin: '1234' }))).toBeNull();
+      expect(parseRemoteAuthChallenge(JSON.stringify({}))).toBeNull();
+    });
+  });
+
+  describe('auth request serialize/parse', () => {
+    it('should serialize and parse a valid auth request', () => {
+      const request: RemoteAuthRequest = { type: 'auth.pin', pin: '4829' };
+      expect(parseRemoteAuthRequest(serializeRemoteAuthRequest(request))).toEqual(request);
+    });
+
+    it('should return null for malformed JSON or invalid auth request payloads', () => {
+      expect(parseRemoteAuthRequest('{invalid-json')).toBeNull();
+      expect(parseRemoteAuthRequest(JSON.stringify({ type: 'auth.pin', pin: '' }))).toBeNull();
+      expect(parseRemoteAuthRequest(JSON.stringify({ type: 'auth.pin', pin: '   ' }))).toBeNull();
+      expect(parseRemoteAuthRequest(JSON.stringify({ type: 'auth.required' }))).toBeNull();
+    });
+  });
+
+  describe('auth result serialize/parse', () => {
+    it('should serialize and parse valid success and error auth results', () => {
+      const successResult: RemoteAuthResult = { type: 'auth.result', success: true };
+      const errorResult: RemoteAuthResult = {
+        type: 'auth.result',
+        success: false,
+        error: {
+          code: 'INVALID_PIN',
+          message: 'Invalid PIN'
+        }
+      };
+
+      expect(parseRemoteAuthResult(serializeRemoteAuthResult(successResult))).toEqual(
+        successResult
+      );
+      expect(parseRemoteAuthResult(serializeRemoteAuthResult(errorResult))).toEqual(errorResult);
+    });
+
+    it('should return null for malformed JSON or invalid auth result payloads', () => {
+      expect(parseRemoteAuthResult('{invalid-json')).toBeNull();
+      expect(
+        parseRemoteAuthResult(
+          JSON.stringify({
+            type: 'auth.result',
+            success: false,
+            error: { code: '', message: 'Invalid PIN' }
+          })
+        )
+      ).toBeNull();
+      expect(parseRemoteAuthResult(JSON.stringify(validSuccessResponse))).toBeNull();
+    });
+  });
+});
+
+describe('isRemoteAuthChallenge', () => {
+  it('should accept a valid auth challenge', () => {
+    expect(isRemoteAuthChallenge({ type: 'auth.required' })).toBe(true);
+  });
+
+  it.each([null, undefined, 123, 'auth.required', true, [], {}, { type: 'auth.pin' }])(
+    'should reject invalid auth challenge: %j',
+    (value) => {
+      expect(isRemoteAuthChallenge(value)).toBe(false);
+    }
+  );
+});
+
+describe('isRemoteAuthRequest', () => {
+  it.each(['1234', '000000', '987654'])('should accept valid auth PIN request: %s', (pin) => {
+    expect(isRemoteAuthRequest({ type: 'auth.pin', pin })).toBe(true);
+  });
+
+  it.each([null, undefined, 123, 'auth.pin', true, [], {}])(
+    'should reject invalid root value: %j',
+    (value) => {
+      expect(isRemoteAuthRequest(value)).toBe(false);
+    }
+  );
+
+  it.each([undefined, '', 'auth.required', 'auth.result', 123])(
+    'should reject invalid type: %j',
+    (type) => {
+      expect(isRemoteAuthRequest({ type, pin: '1234' })).toBe(false);
+    }
+  );
+
+  it.each([undefined, null, '', '   ', 1234, {}, []])('should reject invalid pin: %j', (pin) => {
+    expect(isRemoteAuthRequest({ type: 'auth.pin', pin })).toBe(false);
+  });
+});
+
+describe('isRemoteAuthResult', () => {
+  it('should accept a valid success auth result', () => {
+    expect(isRemoteAuthResult({ type: 'auth.result', success: true })).toBe(true);
+  });
+
+  it('should accept a valid error auth result', () => {
+    expect(
+      isRemoteAuthResult({
+        type: 'auth.result',
+        success: false,
+        error: {
+          code: 'TOO_MANY_ATTEMPTS',
+          message: 'Too many failed attempts'
+        }
+      })
+    ).toBe(true);
+  });
+
+  it.each([null, undefined, 123, 'auth.result', true, [], {}])(
+    'should reject invalid root value: %j',
+    (value) => {
+      expect(isRemoteAuthResult(value)).toBe(false);
+    }
+  );
+
+  it.each([undefined, '', 'command.response', 'auth.pin', 123])(
+    'should reject invalid type: %j',
+    (type) => {
+      expect(isRemoteAuthResult({ type, success: true })).toBe(false);
+    }
+  );
+
+  it.each([undefined, null, 'true', 1, 0, {}])('should reject invalid success flag: %j', (success) => {
+    expect(isRemoteAuthResult({ type: 'auth.result', success })).toBe(false);
+  });
+
+  it.each([undefined, null, [], 'error', 123, {}])(
+    'should reject error result with invalid error object: %j',
+    (error) => {
+      expect(isRemoteAuthResult({ type: 'auth.result', success: false, error })).toBe(false);
+    }
+  );
+
+  it.each([
+    { code: '', message: 'Invalid PIN' },
+    { code: '   ', message: 'Invalid PIN' },
+    { code: null, message: 'Invalid PIN' },
+    { code: 123, message: 'Invalid PIN' },
+    { code: 'INVALID_PIN', message: '' },
+    { code: 'INVALID_PIN', message: '   ' },
+    { code: 'INVALID_PIN', message: null },
+    { code: 'INVALID_PIN', message: 123 }
+  ])('should reject error result with invalid error fields: %j', (error) => {
+    expect(isRemoteAuthResult({ type: 'auth.result', success: false, error })).toBe(false);
   });
 });

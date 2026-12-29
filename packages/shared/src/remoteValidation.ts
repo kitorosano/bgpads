@@ -8,6 +8,9 @@ import {
   parseTimeSignature
 } from './metronome.js';
 import type {
+  RemoteAuthChallenge,
+  RemoteAuthRequest,
+  RemoteAuthResult,
   RemoteCommand,
   RemoteCommandRequest,
   RemoteCommandResponse,
@@ -158,4 +161,35 @@ export const isRemoteCommandResponse = (response: unknown): response is RemoteCo
   }
 
   return isValidText(response.error.code) && isValidText(response.error.message);
+};
+
+export const isRemoteAuthChallenge = (
+  challenge: unknown
+): challenge is RemoteAuthChallenge => {
+  if (!isValidObject(challenge)) return false;
+
+  return challenge.type === 'auth.required';
+};
+
+export const isRemoteAuthRequest = (request: unknown): request is RemoteAuthRequest => {
+  if (!isValidObject(request)) return false;
+
+  return request.type === 'auth.pin' && isValidText(request.pin);
+};
+
+export const isRemoteAuthResult = (result: unknown): result is RemoteAuthResult => {
+  if (!isValidObject(result)) return false;
+
+  if (result.type !== 'auth.result') {
+    return false;
+  }
+
+  if (result.success === true) return true;
+  if (result.success !== false) return false;
+
+  if (!isValidObject(result.error)) {
+    return false;
+  }
+
+  return isValidText(result.error.code) && isValidText(result.error.message);
 };
