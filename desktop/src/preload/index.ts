@@ -7,7 +7,12 @@ import type {
 } from '@bgpads/shared';
 import { electronAPI } from '@electron-toolkit/preload';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { RemoteConnectionOptions, TonalPadBankValidation } from '../types';
+import type {
+  RelayConfigUpdate,
+  RelayStatusSnapshot,
+  RemoteConnectionOptions,
+  TonalPadBankValidation
+} from '../types';
 
 const api = {
   loadConfig: (): Promise<unknown> => ipcRenderer.invoke('load-config'),
@@ -61,6 +66,18 @@ const api = {
   getRemoteSecurity: (): Promise<RemoteSecurityConfig> => ipcRenderer.invoke('get-remote-security'),
   setRemoteSecurity: (config: RemoteSecurityConfig): Promise<RemoteSecurityConfig> =>
     ipcRenderer.invoke('set-remote-security', config),
+
+  getRelayStatus: (): Promise<RelayStatusSnapshot> => ipcRenderer.invoke('get-relay-status'),
+  setRelayConfig: (config: RelayConfigUpdate): Promise<RelayStatusSnapshot> =>
+    ipcRenderer.invoke('set-relay-config', config),
+  requestRelayPairingCode: (): Promise<RelayStatusSnapshot> =>
+    ipcRenderer.invoke('request-relay-pairing-code'),
+  onRelayStatusChanged: (callback: (status: RelayStatusSnapshot) => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent, status: RelayStatusSnapshot) =>
+      callback(status);
+    ipcRenderer.on('relay-status-changed', subscription);
+    return () => ipcRenderer.removeListener('relay-status-changed', subscription);
+  },
 
   updateRemoteState: (state: RemoteState): void => {
     ipcRenderer.send('remote-state-update', state);

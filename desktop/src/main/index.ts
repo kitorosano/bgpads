@@ -1,4 +1,4 @@
-import { type RemoteClientInfo, type RemoteSecurityConfig, type RemoteState } from '@bgpads/shared';
+import { type RemoteSecurityConfig, type RemoteState } from '@bgpads/shared';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import { randomInt } from 'crypto';
 import {
@@ -16,7 +16,7 @@ import { join } from 'path';
 import icon from '../../resources/icon.png?asset';
 import { DEFAULT_LANGUAGE, MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '../constants';
 import { translations } from '../i18n';
-import type { Language } from '../types';
+import type { Language, PersistedRelayConfig, RelayConfigUpdate } from '../types';
 import { setupAutoUpdater } from './autoUpdater';
 import {
   checkFilesExist,
@@ -24,10 +24,12 @@ import {
   selectReplacementAudioFile,
   type MissingFileSearchEntry
 } from './fileRelocation';
-import { readConfig, setupPersistence, writeConfig } from './persistence';
+import { readConfig, setupPersistence, stripRelayConfig, writeConfig } from './persistence';
+import { createRelayClient, isAllowedRelayUrl, isAllowedRemoteAppUrl } from './relayClient';
 import { createRemoteCommandBridge } from './remoteCommandBridge';
 import { getRemoteConnectionOptions } from './remoteConnection';
 import { createRemoteControlServer } from './remoteControlServer';
+import { createRemoteTransportCoordinator } from './remoteTransportCoordinator';
 import {
   resolveTonalPadPath,
   stopWatchingTonalPadBank,
@@ -103,6 +105,83 @@ const sanitizeRemoteSecurityUpdate = (next: unknown, currentPin: string): Remote
   return {
     requirePin: false,
     pin: preservedPin
+  };
+};
+
+const loadInitialRelayConfig = (): PersistedRelayConfig => {
+  const rawConfig = readConfig()?.relayConfig;
+  const candidate =
+    rawConfig && typeof rawConfig === 'object' && !Array.isArray(rawConfig)
+      ? (rawConfig as Record<string, unknown>)
+      : null;
+
+  const rawRelayUrl = typeof candidate?.relayUrl === 'string' ? candidate.relayUrl.trim() : '';
+  const relayUrl = isAllowedRelayUrl(rawRelayUrl) ? rawRelayUrl : '';
+
+  const rawRemoteAppUrl =
+    typeof candidate?.remoteAppUrl === 'string' ? candidate.remoteAppUrl.trim() : '';
+  const remoteAppUrl = isAllowedRemoteAppUrl(rawRemoteAppUrl) ? rawRemoteAppUrl : '';
+
+  const desktopAuthToken =
+    typeof candidate?.desktopAuthToken === 'string' ? candidate.desktopAuthToken.trim() : '';
+
+  const rawEnabled = typeof candidate?.enabled === 'boolean' ? candidate.enabled : false;
+  const enabled = rawEnabled && relayUrl.length > 0;
+
+  return {
+    enabled,
+    relayUrl,
+    remoteAppUrl,
+    desktopAuthToken
+  };
+};
+
+const sanitizeRelayConfigUpdate = (
+  next: unknown,
+  currentConfig: PersistedRelayConfig
+): PersistedRelayConfig => {
+  if (!next || typeof next !== 'object' || Array.isArray(next)) {
+    throw new Error('Invalid relay configuration');
+  }
+
+  const candidate = next as Partial<Record<keyof RelayConfigUpdate, unknown>>;
+  if (typeof candidate.enabled !== 'boolean') {
+    throw new Error('Invalid enabled flag for relay configuration');
+  }
+  if (typeof candidate.relayUrl !== 'string') {
+    throw new Error('Invalid relay URL');
+  }
+  if (typeof candidate.remoteAppUrl !== 'string') {
+    throw new Error('Invalid remote app URL');
+  }
+
+  const enabled = candidate.enabled;
+  const relayUrl = candidate.relayUrl.trim();
+  const remoteAppUrl = candidate.remoteAppUrl.trim();
+
+  if (enabled && !relayUrl) {
+    throw new Error('Relay URL is required when Relay mode is enabled');
+  }
+  if (relayUrl && !isAllowedRelayUrl(relayUrl)) {
+    throw new Error('Relay URL must use wss:// (or ws://localhost in development)');
+  }
+  if (remoteAppUrl && !isAllowedRemoteAppUrl(remoteAppUrl)) {
+    throw new Error('Remote app URL must use https:// (or http://localhost in development)');
+  }
+
+  let desktopAuthToken = currentConfig.desktopAuthToken;
+  if (candidate.desktopAuthToken !== undefined) {
+    if (typeof candidate.desktopAuthToken !== 'string') {
+      throw new Error('Invalid desktop auth token');
+    }
+    desktopAuthToken = candidate.desktopAuthToken.trim();
+  }
+
+  return {
+    enabled,
+    relayUrl,
+    remoteAppUrl,
+    desktopAuthToken
   };
 };
 
@@ -322,29 +401,54 @@ app.whenReady().then(() => {
   setupPersistence();
 
   let currentRemoteSecurity = loadInitialRemoteSecurity();
+  let currentRelayConfig = loadInitialRelayConfig();
+  let transportCoordinator: ReturnType<typeof createRemoteTransportCoordinator> | null = null;
 
   const remoteControlServer = createRemoteControlServer({
-    onCommandRequest: (request) => remoteCommandBridge.dispatch(request),
+    onCommandRequest: (request, clientId) =>
+      remoteCommandBridge.dispatch(request, { scopeKey: `local:${clientId}` }),
     initialSecurity: currentRemoteSecurity,
-    onClientsChange: (clients: RemoteClientInfo[]) => {
+    onClientsChange: () => {
+      transportCoordinator?.notifyClientsChange();
+    }
+  });
+
+  const relayClient = createRelayClient({
+    initialConfig: currentRelayConfig,
+    onCommandRequest: (request, sessionId) =>
+      remoteCommandBridge.dispatch(request, { scopeKey: `relay:${sessionId}` }),
+    onClientsChange: () => {
+      transportCoordinator?.notifyClientsChange();
+    },
+    onStatusChange: (status) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.send('relay-status-changed', status);
+    }
+  });
+
+  transportCoordinator = createRemoteTransportCoordinator({
+    localServer: remoteControlServer,
+    relayClient,
+    onClientsChange: (clients) => {
       if (!mainWindow || mainWindow.isDestroyed()) return;
       mainWindow.webContents.send('remote-clients-changed', clients);
     }
   });
+
   ipcMain.on('remote-command-response', (event, response: unknown) => {
     remoteCommandBridge.handleResponse(event.sender, response);
   });
   ipcMain.on('remote-state-update', (_event, state: RemoteState) => {
-    remoteControlServer.updateState(state);
+    transportCoordinator?.updateState(state);
   });
 
   ipcMain.handle('get-remote-clients', () => {
-    return remoteControlServer.getConnectedClients();
+    return transportCoordinator ? transportCoordinator.getConnectedClients() : [];
   });
 
   ipcMain.handle('disconnect-remote-client', (_event, clientId: string) => {
     if (typeof clientId !== 'string' || !clientId.trim()) return false;
-    return remoteControlServer.disconnectClient(clientId);
+    return transportCoordinator ? transportCoordinator.disconnectClient(clientId) : false;
   });
 
   ipcMain.handle('get-remote-security', () => {
@@ -357,18 +461,42 @@ app.whenReady().then(() => {
     const existingConfig = readConfig();
     const updatedConfig = {
       ...(existingConfig || {}),
-      remoteSecurity: sanitized
+      remoteSecurity: sanitized,
+      relayConfig: currentRelayConfig
     };
     writeConfig(updatedConfig);
     if (existingConfig && 'tracks' in existingConfig && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('settings-changed', updatedConfig);
+      mainWindow.webContents.send('settings-changed', stripRelayConfig(updatedConfig));
     }
-    remoteControlServer.setSecurityConfig(sanitized);
+    transportCoordinator?.setSecurityConfig(sanitized);
     return sanitized;
+  });
+
+  ipcMain.handle('get-relay-status', () => {
+    return transportCoordinator ? transportCoordinator.getRelayStatus() : relayClient.getStatus();
+  });
+
+  ipcMain.handle('set-relay-config', (_event, next: unknown) => {
+    const sanitized = sanitizeRelayConfigUpdate(next, currentRelayConfig);
+    currentRelayConfig = sanitized;
+    const existingConfig = readConfig();
+    const updatedConfig = {
+      ...(existingConfig || {}),
+      relayConfig: sanitized
+    };
+    writeConfig(updatedConfig);
+    transportCoordinator?.updateRelayConfig(sanitized);
+    return transportCoordinator ? transportCoordinator.getRelayStatus() : relayClient.getStatus();
+  });
+
+  ipcMain.handle('request-relay-pairing-code', () => {
+    transportCoordinator?.requestRelayPairingCode();
+    return transportCoordinator ? transportCoordinator.getRelayStatus() : relayClient.getStatus();
   });
 
   ipcMain.handle('broadcast-settings-change', (event, config) => {
     const isPlainConfig = config !== null && typeof config === 'object' && !Array.isArray(config);
+    let configForDisk = config;
     let configToBroadcast = config;
 
     if (isPlainConfig) {
@@ -380,13 +508,19 @@ app.whenReady().then(() => {
         candidateSecurity.requirePin === currentRemoteSecurity.requirePin &&
         candidateSecurity.pin === currentRemoteSecurity.pin;
 
-      if (!matchesCurrentSecurity) {
-        configToBroadcast = {
+      const hasRelayConfigField = 'relayConfig' in (config as Record<string, unknown>);
+
+      if (!matchesCurrentSecurity || hasRelayConfigField) {
+        configForDisk = {
           ...(readConfig() || {}),
           ...(config as Record<string, unknown>),
-          remoteSecurity: currentRemoteSecurity
+          remoteSecurity: currentRemoteSecurity,
+          relayConfig: currentRelayConfig
         };
-        writeConfig(configToBroadcast);
+        writeConfig(configForDisk);
+        configToBroadcast = stripRelayConfig(configForDisk);
+      } else {
+        configToBroadcast = stripRelayConfig(config);
       }
     }
 
@@ -541,7 +675,7 @@ app.whenReady().then(() => {
   app.on('before-quit', () => {
     stopWatchingTonalPadBank();
     remoteCommandBridge.rejectAll('SERVER_CLOSING', 'Desktop application is shutting down');
-    remoteControlServer.close();
+    transportCoordinator?.close();
   });
 });
 

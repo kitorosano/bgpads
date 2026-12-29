@@ -6,7 +6,12 @@ import type {
   RemoteState
 } from '@bgpads/shared';
 import { ElectronAPI } from '@electron-toolkit/preload';
-import type { RemoteConnectionOptions, TonalPadBankValidation } from '../types';
+import type {
+  RelayConfigUpdate,
+  RelayStatusSnapshot,
+  RemoteConnectionOptions,
+  TonalPadBankValidation
+} from '../types';
 
 declare global {
   interface Window {
@@ -42,6 +47,11 @@ declare global {
       onRemoteClientsChanged: (callback: (clients: RemoteClientInfo[]) => void) => () => void;
       getRemoteSecurity: () => Promise<RemoteSecurityConfig>;
       setRemoteSecurity: (config: RemoteSecurityConfig) => Promise<RemoteSecurityConfig>;
+
+      getRelayStatus: () => Promise<RelayStatusSnapshot>;
+      setRelayConfig: (config: RelayConfigUpdate) => Promise<RelayStatusSnapshot>;
+      requestRelayPairingCode: () => Promise<RelayStatusSnapshot>;
+      onRelayStatusChanged: (callback: (status: RelayStatusSnapshot) => void) => () => void;
 
       updateRemoteState: (state: RemoteState) => void;
 

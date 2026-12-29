@@ -1,6 +1,7 @@
 import {
   parseRemoteAuthRequest,
   parseRemoteCommandRequest,
+  RELAY_MAX_PAYLOAD_BYTES,
   REMOTE_CONTROL_PORT,
   REMOTE_DISCONNECT_BY_HOST_CODE,
   serializeRemoteAuthChallenge,
@@ -21,7 +22,10 @@ import { extname, join, relative, resolve } from 'path';
 import { WebSocketServer, type WebSocket } from 'ws';
 
 interface Props {
-  onCommandRequest: (request: RemoteCommandRequest) => Promise<RemoteCommandResponse>;
+  onCommandRequest: (
+    request: RemoteCommandRequest,
+    clientId: string
+  ) => Promise<RemoteCommandResponse>;
   initialSecurity?: RemoteSecurityConfig;
   onClientsChange?: (clients: RemoteClientInfo[]) => void;
 }
@@ -151,7 +155,8 @@ export const createRemoteControlServer = ({
   });
 
   const server = new WebSocketServer({
-    server: httpServer
+    server: httpServer,
+    maxPayload: RELAY_MAX_PAYLOAD_BYTES
   });
 
   httpServer.listen(REMOTE_CONTROL_PORT);
@@ -171,7 +176,8 @@ export const createRemoteControlServer = ({
       address,
       userAgent,
       connectedAt,
-      authenticated
+      authenticated,
+      transport: 'local'
     }));
 
   const notifyClientsChange = (): void => {
@@ -341,7 +347,7 @@ export const createRemoteControlServer = ({
       let response: RemoteCommandResponse;
 
       try {
-        response = await onCommandRequest(request);
+        response = await onCommandRequest(request, client.id);
       } catch (error) {
         console.error('[RemoteControl] Command failed:', error);
 
