@@ -1,4 +1,8 @@
-import { REMOTE_CONTROL_PORT } from '@bgpads/shared';
+import {
+  isValidRelayPairingCode,
+  RELAY_PAIRING_CODE_LENGTH,
+  REMOTE_CONTROL_PORT
+} from '@bgpads/shared';
 import { useState, type FormEvent } from 'react';
 import {
   AUTH_PIN_MAX_LENGTH,
@@ -19,9 +23,22 @@ import {
   type HostValidationErrorKey,
   type MobilePlatform
 } from '../utils/hostUtils';
+import {
+  normalizePairingCode,
+  normalizeRelayUrl,
+  type RelayUrlValidationErrorKey,
+  type TransportMode
+} from '../utils/relayUtils';
 import './ConnectionScreen.css';
 
 interface Props {
+  mode: TransportMode;
+  setMode: (mode: TransportMode) => void;
+  isHttpsContext: boolean;
+  relayUrl: string;
+  setRelayUrl: (url: string) => void;
+  initialPairingCode: string;
+  relayError: string | null;
   status: ConnectionStatus;
   lastHost: string;
   activeHost: string | null;
@@ -31,6 +48,7 @@ interface Props {
   authError: string | null;
   disconnectedByHost: boolean;
   connect: (host: string) => void;
+  connectRelay: (relayUrl: string, pairingCode: string) => void;
   disconnect: () => void;
   submitPin: (pin: string) => void;
 }
@@ -165,6 +183,13 @@ function PinEntryCard({
 }
 
 export function ConnectionScreen({
+  mode,
+  setMode,
+  isHttpsContext,
+  relayUrl,
+  setRelayUrl,
+  initialPairingCode,
+  relayError,
   status,
   lastHost,
   activeHost,
@@ -174,6 +199,7 @@ export function ConnectionScreen({
   authError,
   disconnectedByHost,
   connect,
+  connectRelay,
   disconnect,
   submitPin
 }: Props) {
@@ -181,8 +207,15 @@ export function ConnectionScreen({
 
   const [hostDraft, setHostDraft] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<HostValidationErrorKey | null>(null);
+  const [pairingCode, setPairingCode] = useState<string>(initialPairingCode);
+  const [relayUrlError, setRelayUrlError] = useState<RelayUrlValidationErrorKey | null>(null);
+  const [pairingCodeError, setPairingCodeError] = useState<boolean>(false);
+
   const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(() => {
     const dismissed = readStorage(ONBOARDING_DISMISSED_STORAGE_KEY) === '1';
+    if (mode === 'relay') {
+      return !initialPairingCode && !dismissed;
+    }
     return !lastHost && !dismissed;
   });
   const [platform, setPlatform] = useState<MobilePlatform>(() => {
@@ -241,6 +274,14 @@ export function ConnectionScreen({
     setIsOnboardingOpen(false);
   };
 
+  const handleSelectMode = (nextMode: TransportMode) => {
+    if (hasActiveConnection || nextMode === mode) return;
+    setValidationError(null);
+    setRelayUrlError(null);
+    setPairingCodeError(false);
+    setMode(nextMode);
+  };
+
   const handleSelectPlatform = (nextPlatform: MobilePlatform) => {
     if (hasActiveConnection) return;
     const recommendedMode = getRecommendedHostMode(nextPlatform);
@@ -258,7 +299,7 @@ export function ConnectionScreen({
     writeStorage(HOST_MODE_STORAGE_KEY, nextMode);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleLocalSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (hasActiveConnection || !host.trim()) return;
 
@@ -271,6 +312,29 @@ export function ConnectionScreen({
     setValidationError(null);
     setHostDraft(normalized.host);
     connect(normalized.host);
+  };
+
+  const handleRelaySubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (hasActiveConnection) return;
+
+    const normalizedUrl = normalizeRelayUrl(relayUrl);
+    if (!normalizedUrl.ok) {
+      setRelayUrlError(normalizedUrl.errorKey);
+      return;
+    }
+
+    const normalizedCode = normalizePairingCode(pairingCode);
+    if (!isValidRelayPairingCode(normalizedCode)) {
+      setPairingCodeError(true);
+      return;
+    }
+
+    setRelayUrlError(null);
+    setPairingCodeError(false);
+    setRelayUrl(normalizedUrl.url);
+    setPairingCode(normalizedCode);
+    connectRelay(normalizedUrl.url, normalizedCode);
   };
 
   return (
@@ -309,19 +373,19 @@ export function ConnectionScreen({
                 <span className="connection__step-num" aria-hidden="true">
                   1
                 </span>
-                <span>{t('onboardingStep1')}</span>
+                <span>{mode === 'relay' ? t('relayOnboardingStep1') : t('onboardingStep1')}</span>
               </li>
               <li className="connection__step">
                 <span className="connection__step-num" aria-hidden="true">
                   2
                 </span>
-                <span>{t('onboardingStep2')}</span>
+                <span>{mode === 'relay' ? t('relayOnboardingStep2') : t('onboardingStep2')}</span>
               </li>
               <li className="connection__step">
                 <span className="connection__step-num" aria-hidden="true">
                   3
                 </span>
-                <span>{t('onboardingStep3')}</span>
+                <span>{mode === 'relay' ? t('relayOnboardingStep3') : t('onboardingStep3')}</span>
               </li>
             </ol>
 
@@ -335,7 +399,7 @@ export function ConnectionScreen({
           </section>
         )}
 
-        {disconnectedByHost && !authRequired && (
+        {disconnectedByHost && !authRequired && !relayError && (
           <div className="connection__notice" role="status">
             {t('disconnectedByHostNotice')}
           </div>
@@ -344,10 +408,15 @@ export function ConnectionScreen({
         {showReconnectWarning && (
           <div className="connection__alert connection__reconnect-alert" role="alert">
             <strong className="connection__reconnect-title">
-              {t('reconnectWarningTitle').replace('{host}', reconnectHostLabel)}
+              {mode === 'relay'
+                ? t('relayReconnectWarningTitle')
+                : t('reconnectWarningTitle').replace('{host}', reconnectHostLabel)}
             </strong>
             <p className="connection__reconnect-body">
-              {t('reconnectWarningBody').replace('{attempt}', String(reconnectAttempt))}
+              {(mode === 'relay' ? t('relayReconnectWarningBody') : t('reconnectWarningBody')).replace(
+                '{attempt}',
+                String(reconnectAttempt)
+              )}
             </p>
             <button
               type="button"
@@ -368,93 +437,236 @@ export function ConnectionScreen({
             disconnect={disconnect}
           />
         ) : (
-          <form className="connection__form" onSubmit={handleSubmit} noValidate>
+          <div className="connection__mode-wrapper">
             <div className="connection__control-group">
-              <span className="connection__label">{t('platformLabel')}</span>
+              <span className="connection__label">{t('transportModeLabel')}</span>
               <div
                 className="connection__segmented"
                 role="group"
-                aria-label={t('platformLabel')}
+                aria-label={t('transportModeLabel')}
               >
                 <button
                   type="button"
-                  className={`connection__seg-btn ${platform === 'ios' ? 'connection__seg-btn--active' : ''}`}
-                  aria-pressed={platform === 'ios'}
+                  className={`connection__seg-btn ${mode === 'local' ? 'connection__seg-btn--active' : ''}`}
+                  aria-pressed={mode === 'local'}
                   disabled={hasActiveConnection}
-                  onClick={() => handleSelectPlatform('ios')}
+                  onClick={() => handleSelectMode('local')}
                 >
-                  {t('platformIos')}
+                  {t('transportModeLocal')}
                 </button>
                 <button
                   type="button"
-                  className={`connection__seg-btn ${platform === 'android' ? 'connection__seg-btn--active' : ''}`}
-                  aria-pressed={platform === 'android'}
+                  className={`connection__seg-btn ${mode === 'relay' ? 'connection__seg-btn--active' : ''}`}
+                  aria-pressed={mode === 'relay'}
                   disabled={hasActiveConnection}
-                  onClick={() => handleSelectPlatform('android')}
+                  onClick={() => handleSelectMode('relay')}
                 >
-                  {t('platformAndroid')}
+                  {t('transportModeRelay')}
                 </button>
               </div>
             </div>
 
-            <div className="connection__control-group">
-              <span className="connection__label">{t('connectionModeLabel')}</span>
-              <div
-                className="connection__segmented"
-                role="group"
-                aria-label={t('connectionModeLabel')}
-              >
-                <button
-                  type="button"
-                  className={`connection__seg-btn ${hostMode === 'mdns' ? 'connection__seg-btn--active' : ''}`}
-                  aria-pressed={hostMode === 'mdns'}
-                  disabled={hasActiveConnection}
-                  onClick={() => handleSelectHostMode('mdns')}
-                >
-                  {t('hostModeMdns')}
-                </button>
-                <button
-                  type="button"
-                  className={`connection__seg-btn ${hostMode === 'ip' ? 'connection__seg-btn--active' : ''}`}
-                  aria-pressed={hostMode === 'ip'}
-                  disabled={hasActiveConnection}
-                  onClick={() => handleSelectHostMode('ip')}
-                >
-                  {t('hostModeIp')}
-                </button>
-              </div>
-            </div>
+            {mode === 'local' ? (
+              <form className="connection__form" onSubmit={handleLocalSubmit} noValidate>
+                {isHttpsContext && (
+                  <div className="connection__warning-box" role="alert">
+                    <strong>{t('mixedContentWarningTitle')}</strong>
+                    <p>{t('mixedContentWarningBody')}</p>
+                  </div>
+                )}
 
-            <p id="remote-host-hint" className="connection__hint">
-              {t(hintKey)}
-            </p>
+                <div className="connection__control-group">
+                  <span className="connection__label">{t('platformLabel')}</span>
+                  <div
+                    className="connection__segmented"
+                    role="group"
+                    aria-label={t('platformLabel')}
+                  >
+                    <button
+                      type="button"
+                      className={`connection__seg-btn ${platform === 'ios' ? 'connection__seg-btn--active' : ''}`}
+                      aria-pressed={platform === 'ios'}
+                      disabled={hasActiveConnection}
+                      onClick={() => handleSelectPlatform('ios')}
+                    >
+                      {t('platformIos')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`connection__seg-btn ${platform === 'android' ? 'connection__seg-btn--active' : ''}`}
+                      aria-pressed={platform === 'android'}
+                      disabled={hasActiveConnection}
+                      onClick={() => handleSelectPlatform('android')}
+                    >
+                      {t('platformAndroid')}
+                    </button>
+                  </div>
+                </div>
 
-            <div className="connection__field">
-              <label className="connection__label" htmlFor="remote-host-input">
-                {hostMode === 'ip' ? t('hostInputLabelIp') : t('hostInputLabelMdns')}
-              </label>
+                <div className="connection__control-group">
+                  <span className="connection__label">{t('connectionModeLabel')}</span>
+                  <div
+                    className="connection__segmented"
+                    role="group"
+                    aria-label={t('connectionModeLabel')}
+                  >
+                    <button
+                      type="button"
+                      className={`connection__seg-btn ${hostMode === 'mdns' ? 'connection__seg-btn--active' : ''}`}
+                      aria-pressed={hostMode === 'mdns'}
+                      disabled={hasActiveConnection}
+                      onClick={() => handleSelectHostMode('mdns')}
+                    >
+                      {t('hostModeMdns')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`connection__seg-btn ${hostMode === 'ip' ? 'connection__seg-btn--active' : ''}`}
+                      aria-pressed={hostMode === 'ip'}
+                      disabled={hasActiveConnection}
+                      onClick={() => handleSelectHostMode('ip')}
+                    >
+                      {t('hostModeIp')}
+                    </button>
+                  </div>
+                </div>
 
-              <div className="connection__input-row">
-                <input
-                  id="remote-host-input"
-                  type="text"
-                  inputMode={hostMode === 'ip' ? 'decimal' : 'text'}
-                  className={`connection__input ${validationError ? 'connection__input--invalid' : ''}`}
-                  value={host}
-                  onChange={(event) => {
-                    setHostDraft(event.target.value);
-                    if (validationError) setValidationError(null);
-                  }}
-                  disabled={hasActiveConnection}
-                  placeholder={
-                    hostMode === 'ip' ? t('hostPlaceholderIp') : t('hostPlaceholderMdns')
-                  }
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  aria-invalid={validationError !== null}
-                  aria-describedby={validationError ? 'remote-host-error' : 'remote-host-hint'}
-                />
+                <p id="remote-host-hint" className="connection__hint">
+                  {t(hintKey)}
+                </p>
+
+                <div className="connection__field">
+                  <label className="connection__label" htmlFor="remote-host-input">
+                    {hostMode === 'ip' ? t('hostInputLabelIp') : t('hostInputLabelMdns')}
+                  </label>
+
+                  <div className="connection__input-row">
+                    <input
+                      id="remote-host-input"
+                      type="text"
+                      inputMode={hostMode === 'ip' ? 'decimal' : 'text'}
+                      className={`connection__input ${validationError ? 'connection__input--invalid' : ''}`}
+                      value={host}
+                      onChange={(event) => {
+                        setHostDraft(event.target.value);
+                        if (validationError) setValidationError(null);
+                      }}
+                      disabled={hasActiveConnection}
+                      placeholder={
+                        hostMode === 'ip' ? t('hostPlaceholderIp') : t('hostPlaceholderMdns')
+                      }
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      aria-invalid={validationError !== null}
+                      aria-describedby={validationError ? 'remote-host-error' : 'remote-host-hint'}
+                    />
+
+                    {hasActiveConnection ? (
+                      <button
+                        type="button"
+                        className="connection__btn connection__btn--ghost"
+                        onClick={disconnect}
+                        disabled={status === 'disconnecting'}
+                      >
+                        {status === 'disconnecting' ? t('disconnecting') : t('disconnect')}
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        className="connection__btn connection__btn--primary"
+                        disabled={!host.trim()}
+                      >
+                        {t('connect')}
+                      </button>
+                    )}
+                  </div>
+
+                  {targetPreview && !validationError && (
+                    <p className="connection__preview">
+                      <span>{t('targetPreviewLabel')}:</span>{' '}
+                      <code>{targetPreview}</code>
+                    </p>
+                  )}
+
+                  {validationError && (
+                    <p id="remote-host-error" className="connection__alert" role="alert">
+                      {t(validationError)}
+                    </p>
+                  )}
+                </div>
+              </form>
+            ) : (
+              <form className="connection__form" onSubmit={handleRelaySubmit} noValidate>
+                <p id="relay-form-hint" className="connection__hint">
+                  {t('relayHint')}
+                </p>
+
+                <div className="connection__field">
+                  <label className="connection__label" htmlFor="relay-url-input">
+                    {t('relayUrlLabel')}
+                  </label>
+                  <input
+                    id="relay-url-input"
+                    type="url"
+                    inputMode="url"
+                    className={`connection__input ${relayUrlError ? 'connection__input--invalid' : ''}`}
+                    value={relayUrl}
+                    onChange={(event) => {
+                      setRelayUrl(event.target.value);
+                      if (relayUrlError) setRelayUrlError(null);
+                    }}
+                    disabled={hasActiveConnection}
+                    placeholder={t('relayUrlPlaceholder')}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-invalid={relayUrlError !== null}
+                    aria-describedby={relayUrlError ? 'relay-url-error' : 'relay-form-hint'}
+                  />
+                  {relayUrlError && (
+                    <p id="relay-url-error" className="connection__alert" role="alert">
+                      {t(relayUrlError)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="connection__field">
+                  <label className="connection__label" htmlFor="relay-pairing-code-input">
+                    {t('relayPairingCodeLabel')}
+                  </label>
+                  <input
+                    id="relay-pairing-code-input"
+                    type="text"
+                    autoComplete="one-time-code"
+                    maxLength={RELAY_PAIRING_CODE_LENGTH}
+                    className={`connection__input connection__code-input ${pairingCodeError ? 'connection__input--invalid' : ''}`}
+                    value={pairingCode}
+                    onChange={(event) => {
+                      const normalized = normalizePairingCode(event.target.value);
+                      setPairingCode(normalized);
+                      if (pairingCodeError) setPairingCodeError(false);
+                    }}
+                    disabled={hasActiveConnection}
+                    placeholder={t('relayPairingCodePlaceholder')}
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-invalid={pairingCodeError}
+                    aria-describedby={pairingCodeError ? 'relay-code-error' : 'relay-form-hint'}
+                  />
+                  {pairingCodeError && (
+                    <p id="relay-code-error" className="connection__alert" role="alert">
+                      {t('errorInvalidPairingCode')}
+                    </p>
+                  )}
+                </div>
+
+                {relayError && (
+                  <div className="connection__alert" role="alert">
+                    {relayError}
+                  </div>
+                )}
 
                 {hasActiveConnection ? (
                   <button
@@ -469,27 +681,14 @@ export function ConnectionScreen({
                   <button
                     type="submit"
                     className="connection__btn connection__btn--primary"
-                    disabled={!host.trim()}
+                    disabled={!relayUrl.trim() || pairingCode.length !== RELAY_PAIRING_CODE_LENGTH}
                   >
-                    {t('connect')}
+                    {t('relayPairAction')}
                   </button>
                 )}
-              </div>
-
-              {targetPreview && !validationError && (
-                <p className="connection__preview">
-                  <span>{t('targetPreviewLabel')}:</span>{' '}
-                  <code>{targetPreview}</code>
-                </p>
-              )}
-
-              {validationError && (
-                <p id="remote-host-error" className="connection__alert" role="alert">
-                  {t(validationError)}
-                </p>
-              )}
-            </div>
-          </form>
+              </form>
+            )}
+          </div>
         )}
       </section>
     </main>

@@ -29,6 +29,22 @@ const ERROR_CODE_TO_TRANSLATION: Record<string, TranslationKey> = {
   INVALID_PIN: 'errorInvalidPin',
   TOO_MANY_ATTEMPTS: 'errorTooManyAttempts',
   DISCONNECTED_BY_HOST: 'errorDisconnectedByHost',
+  INVALID_RELAY_URL: 'errorInvalidRelayUrl',
+  RELAY_REQUIRES_WSS: 'errorRelayRequiresWss',
+  INVALID_PAIRING_CODE: 'errorInvalidPairingCode',
+  PAIRING_CODE_EXPIRED: 'errorPairingCodeExpired',
+  PAIRING_CODE_INVALID: 'errorPairingCodeInvalid',
+  PAIRING_CODE_USED: 'errorPairingCodeUsed',
+  PAIRING_RATE_LIMITED: 'errorRateLimited',
+  RATE_LIMITED: 'errorRateLimited',
+  DESKTOP_OFFLINE: 'errorDesktopOffline',
+  DESKTOP_DISCONNECTED: 'errorDesktopOffline',
+  SESSION_REVOKED: 'errorSessionRevoked',
+  SESSION_NOT_FOUND: 'errorSessionRevoked',
+  SESSION_EXPIRED: 'errorSessionRevoked',
+  INVALID_SESSION: 'errorSessionRevoked',
+  AUTH_FAILED: 'errorRelayAuthFailed',
+  PROTOCOL_ERROR: 'errorInvalidCommand',
   COMMAND_FAILED: 'errorCommandFailed'
 };
 

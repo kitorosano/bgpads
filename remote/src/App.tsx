@@ -18,6 +18,14 @@ import type { RemoteCommandResult } from './types';
 function App() {
   const { t } = useI18n();
   const {
+    mode,
+    setMode,
+    isHttpsContext,
+    relayUrl,
+    setRelayUrl,
+    initialPairingCode,
+    desktopOnline,
+    relayError,
     status,
     remoteState,
     lastHost,
@@ -28,11 +36,14 @@ function App() {
     authError,
     disconnectedByHost,
     connect,
+    connectRelay,
     disconnect,
     submitPin,
     sendCommand
   } = useRemoteConnection();
-  useScreenWakeLock(status === 'connected' && !authRequired && remoteState !== null);
+  useScreenWakeLock(
+    status === 'connected' && !authRequired && remoteState !== null && desktopOnline
+  );
 
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
@@ -74,6 +85,13 @@ function App() {
   if (!remoteState || authRequired) {
     return (
       <ConnectionScreen
+        mode={mode}
+        setMode={setMode}
+        isHttpsContext={isHttpsContext}
+        relayUrl={relayUrl}
+        setRelayUrl={setRelayUrl}
+        initialPairingCode={initialPairingCode}
+        relayError={relayError}
         status={status}
         lastHost={lastHost}
         activeHost={activeHost}
@@ -83,11 +101,15 @@ function App() {
         authError={authError}
         disconnectedByHost={disconnectedByHost}
         connect={connect}
+        connectRelay={connectRelay}
         disconnect={disconnect}
         submitPin={submitPin}
       />
     );
   }
+
+  const isDesktopOffline = mode === 'relay' && !desktopOnline;
+  const controlsDisabled = status !== 'connected' || isDesktopOffline;
 
   const handleToggleEditMode = () => {
     setIsEditMode((previous) => !previous);
@@ -146,6 +168,14 @@ function App() {
       };
     }
 
+    if (isDesktopOffline) {
+      return {
+        ok: false,
+        code: 'DESKTOP_OFFLINE',
+        message: t('errorDesktopOffline')
+      };
+    }
+
     if (!remoteState.availableTonalKeys.includes(key)) {
       return {
         ok: false,
@@ -191,6 +221,12 @@ function App() {
         onRequestDisconnect={() => setIsDisconnectDialogOpen(true)}
       />
 
+      {isDesktopOffline && (
+        <div className="app__status-banner" role="status">
+          <span>{t('relayDesktopOfflineBanner')}</span>
+        </div>
+      )}
+
       {commandError && (
         <div className="app__error-banner" role="alert">
           <span className="app__error-banner-text">{commandError}</span>
@@ -207,7 +243,7 @@ function App() {
 
       <PadGrid
         isEditMode={isEditMode}
-        disabled={status !== 'connected'}
+        disabled={controlsDisabled}
         tracks={remoteState.tracks}
         loadingTrackIds={remoteState.loadingTrackIds ?? []}
         playingTrackId={remoteState.playingTrackId}
@@ -228,7 +264,7 @@ function App() {
           beatAccents={remoteState.beatAccents}
           beatAccentLevels={remoteState.beatAccentLevels}
           activeColor={metronomeColor}
-          disabled={status !== 'connected'}
+          disabled={controlsDisabled}
           sendCommand={sendCommand}
           onCommandError={showCommandError}
         />
@@ -247,7 +283,7 @@ function App() {
           metronomePulseMode={remoteState.metronomePulseMode}
           metronomeGrouping={remoteState.metronomeGrouping}
           activeTrack={activeTrack}
-          disabled={status !== 'connected'}
+          disabled={controlsDisabled}
           sendCommand={sendCommand}
           onClose={() => setIsMetronomeSheetOpen(false)}
         />
@@ -257,7 +293,7 @@ function App() {
         <button
           type="button"
           className="app__add-tonal"
-          disabled={status !== 'connected'}
+          disabled={controlsDisabled}
           onClick={() => setIsTonalPickerOpen(true)}
         >
           <span aria-hidden="true">+</span>
@@ -273,7 +309,7 @@ function App() {
             selectedTrack.id === remoteState.playingTrackId ||
             selectedTrack.id === remoteState.fadingOutTrackId
           }
-          disabled={status !== 'connected'}
+          disabled={controlsDisabled}
           onClose={() => setSelectedTrackId(null)}
           onSave={(changes) => handleOnSave(selectedTrack.id, changes)}
           onDelete={() => handleOnDelete(selectedTrack.id)}
@@ -283,7 +319,7 @@ function App() {
       {isEditMode && isTonalPickerOpen && (
         <TonalPadPicker
           availableKeys={remoteState.availableTonalKeys}
-          disabled={status !== 'connected'}
+          disabled={controlsDisabled}
           onSelect={handleAddTonalPad}
           onClose={() => setIsTonalPickerOpen(false)}
         />
