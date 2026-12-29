@@ -28,6 +28,7 @@ interface Props {
   status: ConnectionStatus;
   onToggleEditMode: () => void;
   onOpenMetronomeSheet: () => void;
+  onRequestDisconnect: () => void;
 }
 
 export function PlaybackHeader({
@@ -44,7 +45,8 @@ export function PlaybackHeader({
   metronomeColor,
   status,
   onToggleEditMode,
-  onOpenMetronomeSheet
+  onOpenMetronomeSheet,
+  onRequestDisconnect
 }: Props) {
   const { t } = useI18n();
 
@@ -70,6 +72,28 @@ export function PlaybackHeader({
   return (
     <header className="playback-header">
       <div className="playback-header__brand">
+        <button
+          type="button"
+          className="playback-header__disconnect"
+          onClick={onRequestDisconnect}
+          aria-label={t('disconnectRemote')}
+          title={t('disconnectRemote')}
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 2v10" />
+            <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
+          </svg>
+        </button>
         <strong>{t('appBrand')}</strong>
         <span
           className={`playback-header__connection playback-header__connection--${status}`}

@@ -75,6 +75,8 @@ export const useRemoteConnection = () => {
   const [lastHost, setLastHost] = useState<string>(() => {
     return localStorage.getItem(LAST_HOST_STORAGE_KEY) ?? '';
   });
+  const [activeHost, setActiveHost] = useState<string | null>(null);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const [authRequired, setAuthRequired] = useState(false);
   const [authPending, setAuthPending] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -95,7 +97,9 @@ export const useRemoteConnection = () => {
       RECONNECT_MAX_DELAY_MS
     );
 
-    reconnectAttemptRef.current += 1;
+    const nextAttempt = attempt + 1;
+    reconnectAttemptRef.current = nextAttempt;
+    setReconnectAttempt(nextAttempt);
 
     return delay;
   }, []);
@@ -154,6 +158,7 @@ export const useRemoteConnection = () => {
     (host: string, reconnecting = false) => {
       clearReconnectTimer();
 
+      setActiveHost(host);
       setStatus(reconnecting ? 'reconnecting' : 'connecting');
 
       const socket = new WebSocket(`ws://${host}:${REMOTE_CONTROL_PORT}`);
@@ -178,9 +183,11 @@ export const useRemoteConnection = () => {
         clearConnectionTimeout();
 
         reconnectAttemptRef.current = 0;
+        setReconnectAttempt(0);
 
         localStorage.setItem(LAST_HOST_STORAGE_KEY, host);
         setLastHost(host);
+        setActiveHost(host);
         setDisconnectedByHost(false);
         setStatus('connected');
       };
@@ -299,6 +306,8 @@ export const useRemoteConnection = () => {
           clearReconnectTimer();
           hostRef.current = null;
           reconnectAttemptRef.current = 0;
+          setReconnectAttempt(0);
+          setActiveHost(null);
           settleAllPendingCommands('DISCONNECTED_BY_HOST', 'Disconnected by BGPads Desktop.');
           resetAuthState();
           setRemoteState(null);
@@ -366,9 +375,11 @@ export const useRemoteConnection = () => {
       closeCurrentSocket('CONNECTION_CLOSED', 'Reconnecting to another host.');
 
       reconnectAttemptRef.current = 0;
+      setReconnectAttempt(0);
       autoSubmitFailedHostRef.current = null;
 
       hostRef.current = normalizedHost;
+      setActiveHost(normalizedHost);
 
       resetAuthState();
       setDisconnectedByHost(false);
@@ -384,12 +395,14 @@ export const useRemoteConnection = () => {
 
     // Invalidamos el destino para impedir nuevas reconexiones.
     hostRef.current = null;
+    setActiveHost(null);
 
     // Cerramos la conexión sin esperar eventos posteriores.
     closeCurrentSocket('DISCONNECTED', 'Disconnected from BGPads Desktop.');
 
     // Reiniciamos el contador de intentos de reconexión.
     reconnectAttemptRef.current = 0;
+    setReconnectAttempt(0);
     autoSubmitFailedHostRef.current = null;
 
     // Actualizamos inmediatamente el estado de la interfaz.
@@ -501,6 +514,8 @@ export const useRemoteConnection = () => {
     status,
     remoteState,
     lastHost,
+    activeHost,
+    reconnectAttempt,
     authRequired,
     authPending,
     authError,

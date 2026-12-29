@@ -1,0 +1,126 @@
+.disconnect-dialog__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.disconnect-dialog {
+  width: 100%;
+  max-width: 24rem;
+  padding: 1.35rem 1.25rem 1.25rem;
+  border-radius: var(--radius-sheet);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  box-shadow: var(--ambient-shadow);
+  border: 1px solid var(--outline-variant);
+}
+
+.disconnect-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.disconnect-dialog__icon {
+  flex-shrink: 0;
+  width: 2.35rem;
+  height: 2.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+.disconnect-dialog__header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--on-surface);
+}
+
+.disconnect-dialog__message {
+  margin: 0.85rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--on-surface-variant);
+}
+
+.disconnect-dialog__actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.disconnect-dialog__btn {
+  min-height: 2.85rem;
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 100ms ease;
+}
+
+.disconnect-dialog__btn:active {
+  transform: scale(0.98);
+}
+
+.disconnect-dialog__btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.disconnect-dialog__btn--cancel {
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+}
+
+.disconnect-dialog__btn--cancel:hover {
+  background: var(--surface-bright);
+}
+
+.disconnect-dialog__btn--danger {
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent);
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+.disconnect-dialog__btn--danger:hover {
+  background: rgba(248, 113, 113, 0.24);
+}
+
+@media (min-width: 400px) {
+  .disconnect-dialog__actions {
+    flex-direction: row;
+  }
+
+  .disconnect-dialog__btn {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disconnect-dialog__btn {
+    transition: none;
+  }
+}
