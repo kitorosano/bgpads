@@ -342,23 +342,50 @@ app.whenReady().then(() => {
   ipcMain.handle('set-remote-security', (_event, next: RemoteSecurityConfig) => {
     const sanitized = sanitizeRemoteSecurityUpdate(next, currentRemoteSecurity.pin);
     currentRemoteSecurity = sanitized;
-    writeConfig({
-      ...(readConfig() || {}),
+    const existingConfig = readConfig();
+    const updatedConfig = {
+      ...(existingConfig || {}),
       remoteSecurity: sanitized
-    });
+    };
+    writeConfig(updatedConfig);
+    if (existingConfig && 'tracks' in existingConfig && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('settings-changed', updatedConfig);
+    }
     remoteControlServer.setSecurityConfig(sanitized);
     return sanitized;
   });
 
   ipcMain.handle('broadcast-settings-change', (event, config) => {
+    const isPlainConfig = config !== null && typeof config === 'object' && !Array.isArray(config);
+    let configToBroadcast = config;
+
+    if (isPlainConfig) {
+      const candidateSecurity = (config as Record<string, unknown>).remoteSecurity as
+        Partial<RemoteSecurityConfig> | undefined;
+      const matchesCurrentSecurity =
+        candidateSecurity !== null &&
+        typeof candidateSecurity === 'object' &&
+        candidateSecurity.requirePin === currentRemoteSecurity.requirePin &&
+        candidateSecurity.pin === currentRemoteSecurity.pin;
+
+      if (!matchesCurrentSecurity) {
+        configToBroadcast = {
+          ...(readConfig() || {}),
+          ...(config as Record<string, unknown>),
+          remoteSecurity: currentRemoteSecurity
+        };
+        writeConfig(configToBroadcast);
+      }
+    }
+
     // Update menu language if changed
-    if (config.language) {
-      setMenu(config.language);
+    if (configToBroadcast?.language) {
+      setMenu(configToBroadcast.language);
     }
     // Broadcast to any other open windows (skip sender to avoid redundant re-hydration)
     BrowserWindow.getAllWindows().forEach((win) => {
       if (win.webContents.id !== event.sender.id) {
-        win.webContents.send('settings-changed', config);
+        win.webContents.send('settings-changed', configToBroadcast);
       }
     });
   });
