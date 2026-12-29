@@ -811,7 +811,7 @@ input[type='color'] {
 }
 
 .fading-text {
-  color: var(--tertiary);
+  color: var(--button-color, var(--tertiary));
   font-family: var(--font-sans);
   font-size: 0.68rem;
   font-weight: 600;

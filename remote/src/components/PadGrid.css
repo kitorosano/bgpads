@@ -110,6 +110,10 @@
   opacity: 1;
 }
 
+.pad--fading .pad__state {
+  color: var(--pad-color, var(--tertiary));
+}
+
 .pad--fading {
   background: color-mix(in srgb, var(--pad-color) 22%, var(--surface-container-high));
   border-color: color-mix(in srgb, var(--tertiary) 55%, var(--pad-color));
