@@ -9,8 +9,9 @@ import type {
   RemoteTrack,
   TonalPadKey
 } from '@bgpads/shared';
+import { playbackProgressStore } from '@renderer/audio/playbackProgressStore';
 import type { AudioTrack, RemoteCommandExecutionResult } from '@renderer/types';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type RemoteCommandHandlerResult =
   RemoteCommandExecutionResult | Promise<RemoteCommandExecutionResult>;
@@ -20,6 +21,7 @@ interface Props {
 
   tracks: AudioTrack[];
   playingTrackId: string | null;
+  loadingTrackIds: string[];
   availableTonalKeys: TonalPadKey[];
 
   fadingOutTrackId: string | null;
@@ -37,8 +39,6 @@ interface Props {
   metronomePulseMode: MetronomePulseMode;
   metronomeGrouping: number[];
 
-  playbackProgress: number;
-  currentTime: number;
   duration: number;
 
   toggleMetronome: () => RemoteCommandHandlerResult;
@@ -63,10 +63,70 @@ interface Props {
   addRemoteTonalTrack: (key: TonalPadKey) => RemoteCommandHandlerResult;
 }
 
+interface NonProgressSnapshot {
+  tracks: AudioTrack[];
+  playingTrackId: string | null;
+  loadingTrackIds: string[];
+  availableTonalKeys: TonalPadKey[];
+  fadingOutTrackId: string | null;
+  fadeOutDuration: number;
+  fadeOutStartedAt: number | null;
+  bpm: number;
+  metronomePlaying: boolean;
+  metronomeVolume: number;
+  currentBeat: number;
+  timeSignature: string;
+  beatAccents: number[];
+  beatAccentLevels: BeatAccentLevel[];
+  metronomeSubdivision: MetronomeSubdivision;
+  metronomePulseMode: MetronomePulseMode;
+  metronomeGrouping: number[];
+  duration: number;
+}
+
+const PROGRESS_SYNC_INTERVAL_MS = 100;
+
+const shallowArrayEqual = <T>(a: T[], b: T[]): boolean => {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+};
+
+const areSnapshotsEqual = (
+  prev: NonProgressSnapshot | null,
+  next: NonProgressSnapshot
+): boolean => {
+  if (!prev) return false;
+  return (
+    prev.tracks === next.tracks &&
+    prev.playingTrackId === next.playingTrackId &&
+    shallowArrayEqual(prev.loadingTrackIds, next.loadingTrackIds) &&
+    shallowArrayEqual(prev.availableTonalKeys, next.availableTonalKeys) &&
+    prev.fadingOutTrackId === next.fadingOutTrackId &&
+    prev.fadeOutDuration === next.fadeOutDuration &&
+    prev.fadeOutStartedAt === next.fadeOutStartedAt &&
+    prev.bpm === next.bpm &&
+    prev.metronomePlaying === next.metronomePlaying &&
+    prev.metronomeVolume === next.metronomeVolume &&
+    prev.currentBeat === next.currentBeat &&
+    prev.timeSignature === next.timeSignature &&
+    shallowArrayEqual(prev.beatAccents, next.beatAccents) &&
+    shallowArrayEqual(prev.beatAccentLevels, next.beatAccentLevels) &&
+    prev.metronomeSubdivision === next.metronomeSubdivision &&
+    prev.metronomePulseMode === next.metronomePulseMode &&
+    shallowArrayEqual(prev.metronomeGrouping, next.metronomeGrouping) &&
+    prev.duration === next.duration
+  );
+};
+
 export const useRemoteControl = ({
   isReady,
   tracks,
   playingTrackId,
+  loadingTrackIds,
   availableTonalKeys,
   fadingOutTrackId,
   fadeOutDuration,
@@ -81,8 +141,6 @@ export const useRemoteControl = ({
   metronomeSubdivision,
   metronomePulseMode,
   metronomeGrouping,
-  playbackProgress,
-  currentTime,
   duration,
   toggleMetronome,
   setMetronomeBpm,
@@ -99,12 +157,97 @@ export const useRemoteControl = ({
   deleteRemoteTrack,
   addRemoteTonalTrack
 }: Props) => {
-  const PROGRESS_SYNC_INTERVAL_MS = 100;
+  const [hasAuthenticatedClients, setHasAuthenticatedClients] = useState(false);
+  const hasAuthenticatedClientsRef = useRef(false);
 
-  const lastSyncRef = useRef(0);
-  const pendingSyncRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latestStateRef = useRef<RemoteState | null>(null);
-  const lastImmediateSignatureRef = useRef<string | null>(null);
+  const lastPublishedSnapshotRef = useRef<NonProgressSnapshot | null>(null);
+  const cachedTracksSourceRef = useRef<AudioTrack[] | null>(null);
+  const cachedRemoteTracksRef = useRef<RemoteTrack[]>([]);
+
+  const latestPropsRef = useRef<NonProgressSnapshot>({
+    tracks,
+    playingTrackId,
+    loadingTrackIds,
+    availableTonalKeys,
+    fadingOutTrackId,
+    fadeOutDuration,
+    fadeOutStartedAt,
+    bpm,
+    metronomePlaying,
+    metronomeVolume,
+    currentBeat,
+    timeSignature,
+    beatAccents,
+    beatAccentLevels,
+    metronomeSubdivision,
+    metronomePulseMode,
+    metronomeGrouping,
+    duration
+  });
+
+  latestPropsRef.current = {
+    tracks,
+    playingTrackId,
+    loadingTrackIds,
+    availableTonalKeys,
+    fadingOutTrackId,
+    fadeOutDuration,
+    fadeOutStartedAt,
+    bpm,
+    metronomePlaying,
+    metronomeVolume,
+    currentBeat,
+    timeSignature,
+    beatAccents,
+    beatAccentLevels,
+    metronomeSubdivision,
+    metronomePulseMode,
+    metronomeGrouping,
+    duration
+  };
+
+  const buildRemoteState = (): RemoteState => {
+    const snap = latestPropsRef.current;
+
+    if (cachedTracksSourceRef.current !== snap.tracks) {
+      cachedTracksSourceRef.current = snap.tracks;
+      cachedRemoteTracksRef.current = snap.tracks.map((track) => ({
+        id: track.id,
+        name: track.name,
+        color: track.color,
+        volume: track.volume,
+        bpm: track.bpm,
+        timeSignature: track.timeSignature
+      }));
+    }
+
+    const progressSnapshot = playbackProgressStore.getSnapshot();
+    const isActiveTrack =
+      snap.playingTrackId !== null && progressSnapshot.playingTrackId === snap.playingTrackId;
+
+    return {
+      tracks: cachedRemoteTracksRef.current,
+      playingTrackId: snap.playingTrackId,
+      loadingTrackIds: snap.loadingTrackIds,
+      availableTonalKeys: snap.availableTonalKeys,
+      fadingOutTrackId: snap.fadingOutTrackId,
+      fadeOutDuration: snap.fadeOutDuration,
+      fadeOutStartedAt: snap.fadeOutStartedAt,
+      bpm: snap.bpm,
+      metronomePlaying: snap.metronomePlaying,
+      metronomeVolume: snap.metronomeVolume,
+      currentBeat: snap.currentBeat,
+      timeSignature: snap.timeSignature,
+      beatAccents: snap.beatAccents,
+      beatAccentLevels: snap.beatAccentLevels,
+      metronomeSubdivision: snap.metronomeSubdivision,
+      metronomePulseMode: snap.metronomePulseMode,
+      metronomeGrouping: snap.metronomeGrouping,
+      playbackProgress: isActiveTrack ? progressSnapshot.progress : 0,
+      currentTime: isActiveTrack ? progressSnapshot.currentTime : 0,
+      duration: isActiveTrack ? progressSnapshot.duration : snap.duration
+    };
+  };
 
   const commandHandlersRef = useRef({
     isReady,
@@ -141,6 +284,46 @@ export const useRemoteControl = ({
     deleteRemoteTrack,
     addRemoteTonalTrack
   };
+
+  useEffect(() => {
+    let active = true;
+
+    const applyClients = (clients: { authenticated: boolean }[]) => {
+      const nextHasAuth = clients.some((client) => client.authenticated);
+      const wasHasAuth = hasAuthenticatedClientsRef.current;
+
+      hasAuthenticatedClientsRef.current = nextHasAuth;
+      setHasAuthenticatedClients(nextHasAuth);
+
+      // Immediately push a full state snapshot on 0 -> 1+ authenticated clients transition.
+      if (!wasHasAuth && nextHasAuth) {
+        lastPublishedSnapshotRef.current = { ...latestPropsRef.current };
+        window.api.updateRemoteState(buildRemoteState());
+      } else if (!nextHasAuth) {
+        lastPublishedSnapshotRef.current = null;
+      }
+    };
+
+    void window.api
+      .getRemoteClients()
+      .then((clients) => {
+        if (active) {
+          applyClients(clients);
+        }
+      })
+      .catch((error) => {
+        console.warn('[RemoteControl] Failed to fetch initial clients:', error);
+      });
+
+    const unsubscribeClients = window.api.onRemoteClientsChanged((clients) => {
+      applyClients(clients);
+    });
+
+    return () => {
+      active = false;
+      unsubscribeClients();
+    };
+  }, []);
 
   useEffect(() => {
     const executeCommand = async (
@@ -253,41 +436,14 @@ export const useRemoteControl = ({
     };
   }, []);
 
+  // Push non-progress state changes immediately when at least one authenticated client is connected.
   useEffect(() => {
-    const state: RemoteState = {
-      tracks: tracks.map((track) => ({
-        id: track.id,
-        name: track.name,
-        color: track.color,
-        volume: track.volume,
-        bpm: track.bpm,
-        timeSignature: track.timeSignature
-      })),
-      playingTrackId,
-      availableTonalKeys,
-      fadingOutTrackId,
-      fadeOutDuration,
-      fadeOutStartedAt,
-      bpm,
-      metronomePlaying,
-      metronomeVolume,
-      currentBeat,
-      timeSignature,
-      beatAccents,
-      beatAccentLevels,
-      metronomeSubdivision,
-      metronomePulseMode,
-      metronomeGrouping,
-      playbackProgress,
-      currentTime,
-      duration
-    };
+    if (!hasAuthenticatedClients) return;
 
-    latestStateRef.current = state;
-
-    const immediateSignature = JSON.stringify({
-      tracks: state.tracks,
+    const currentSnapshot: NonProgressSnapshot = {
+      tracks,
       playingTrackId,
+      loadingTrackIds,
       availableTonalKeys,
       fadingOutTrackId,
       fadeOutDuration,
@@ -303,43 +459,19 @@ export const useRemoteControl = ({
       metronomePulseMode,
       metronomeGrouping,
       duration
-    });
-
-    const publishState = () => {
-      if (pendingSyncRef.current !== null) {
-        clearTimeout(pendingSyncRef.current);
-        pendingSyncRef.current = null;
-      }
-
-      const latestState = latestStateRef.current;
-      if (!latestState) return;
-
-      window.api.updateRemoteState(latestState);
-      lastSyncRef.current = performance.now();
     };
 
-    // Los cambios importantes se publican inmediatamente.
-    if (lastImmediateSignatureRef.current !== immediateSignature) {
-      lastImmediateSignatureRef.current = immediateSignature;
-      publishState();
+    if (areSnapshotsEqual(lastPublishedSnapshotRef.current, currentSnapshot)) {
       return;
     }
 
-    const elapsed = performance.now() - lastSyncRef.current;
-
-    // El progreso se publica como máximo cada 100 ms.
-    if (elapsed >= PROGRESS_SYNC_INTERVAL_MS) {
-      publishState();
-      return;
-    }
-
-    // Conservamos una publicación pendiente con el estado más reciente.
-    if (pendingSyncRef.current === null) {
-      pendingSyncRef.current = setTimeout(publishState, PROGRESS_SYNC_INTERVAL_MS - elapsed);
-    }
+    lastPublishedSnapshotRef.current = currentSnapshot;
+    window.api.updateRemoteState(buildRemoteState());
   }, [
+    hasAuthenticatedClients,
     tracks,
     playingTrackId,
+    loadingTrackIds,
     availableTonalKeys,
     fadingOutTrackId,
     fadeOutDuration,
@@ -354,17 +486,22 @@ export const useRemoteControl = ({
     metronomeSubdivision,
     metronomePulseMode,
     metronomeGrouping,
-    playbackProgress,
-    currentTime,
     duration
   ]);
 
+  // Run the 100 ms progress push timer ONLY while a track is playing AND an authenticated client exists.
   useEffect(() => {
+    if (!hasAuthenticatedClients || playingTrackId === null) {
+      return;
+    }
+
+    const intervalId = setInterval(() => {
+      if (!hasAuthenticatedClientsRef.current) return;
+      window.api.updateRemoteState(buildRemoteState());
+    }, PROGRESS_SYNC_INTERVAL_MS);
+
     return () => {
-      if (pendingSyncRef.current !== null) {
-        clearTimeout(pendingSyncRef.current);
-        pendingSyncRef.current = null;
-      }
+      clearInterval(intervalId);
     };
-  }, []);
+  }, [hasAuthenticatedClients, playingTrackId]);
 };

@@ -23,6 +23,8 @@ import {
 } from '@bgpads/shared';
 import { AddPadFab } from '@renderer/components/AddPadFab';
 import { Loading } from '@renderer/components/Loading';
+import { MissingFilesModal } from '@renderer/components/MissingFilesModal';
+import { useMissingFiles } from '@renderer/hooks/useMissingFiles';
 import { usePlaybackActions } from '@renderer/hooks/usePlaybackActions';
 import { useRemoteControl } from '@renderer/hooks/useRemoteControl';
 import { useTonalPadBank } from '@renderer/hooks/useTonalPadBank';
@@ -54,7 +56,9 @@ export const MainPage = ({
 }: MainPageProps) => {
   const {
     tracksOutputDeviceId,
+    tracksOutputDeviceLabel,
     tonalPadBankPath,
+    autoAssignPositionBasedShortcuts,
     fadeOutDuration: configFadeOut,
     isLoading,
     bpm,
@@ -117,13 +121,11 @@ export const MainPage = ({
     loadingTrackIds,
     setVolume,
     setLoop,
-    playbackProgress,
-    currentTime,
     duration,
     fadingOutTrackId,
     fadeOutDuration,
     fadeOutStartedAt
-  } = useAudioPlayer({ tracksOutputDeviceId, tonalPadBankPath });
+  } = useAudioPlayer({ tracksOutputDeviceId, tracksOutputDeviceLabel, tonalPadBankPath });
 
   const { playTrack, stopPlayback, applyTrackConfig } = usePlaybackActions({
     tracks,
@@ -132,13 +134,76 @@ export const MainPage = ({
     updateConfig
   });
 
+  const {
+    missingTrackIds,
+    modalState,
+    isSearching,
+    checkImportedTracks,
+    replaceItem,
+    toggleRemoveItem,
+    searchInFolder,
+    confirmModal,
+    dismissModal,
+    openModalForTrack,
+    markTrackRelocated
+  } = useMissingFiles({
+    tracks,
+    setTracks,
+    isLoading,
+    bpm,
+    timeSignature,
+    tonalPadBankPath,
+    autoAssignPositionBasedShortcuts,
+    playingTrackId: isPlaying,
+    fadingOutTrackId
+  });
+
+  const unavailableTonalTrackIds = useMemo<Set<string>>(() => {
+    if (isLoading) return new Set();
+
+    const unavailable = new Set<string>();
+    for (const track of tracks) {
+      if (track.source.type !== 'tonal') continue;
+
+      if (!tonalPadBankPath) {
+        unavailable.add(track.id);
+      } else if (
+        !isTonalBankValidating &&
+        tonalBankValidation !== null &&
+        tonalBankValidation.path === tonalPadBankPath &&
+        !tonalBankValidation.availableKeys.includes(track.source.key)
+      ) {
+        unavailable.add(track.id);
+      }
+    }
+
+    return unavailable;
+  }, [isLoading, tracks, tonalPadBankPath, isTonalBankValidating, tonalBankValidation]);
+
+  const unavailableTrackIds = useMemo(
+    () => new Set([...missingTrackIds, ...unavailableTonalTrackIds]),
+    [missingTrackIds, unavailableTonalTrackIds]
+  );
+
+  const getMissingReason = useCallback(
+    (trackId: string): 'file' | 'tonal' | null => {
+      if (unavailableTonalTrackIds.has(trackId)) return 'tonal';
+      if (missingTrackIds.has(trackId)) return 'file';
+      return null;
+    },
+    [unavailableTonalTrackIds, missingTrackIds]
+  );
+
+  const loadingTrackIdsList = useMemo(() => Array.from(loadingTrackIds).sort(), [loadingTrackIds]);
+
   useTrackPreloader({
     tracks,
     preload,
     retain,
     release,
     releaseUnreferenced,
-    tonalPadBankPath
+    tonalPadBankPath,
+    missingTrackIds: unavailableTrackIds
   });
 
   const parsedMeter = useMemo(() => parseTimeSignature(timeSignature), [timeSignature]);
@@ -278,6 +343,31 @@ export const MainPage = ({
       return { success: true };
     },
     [updateConfig]
+  );
+
+  const handleRemotePlayTrack = useCallback(
+    (trackId: string): RemoteCommandExecutionResult | Promise<RemoteCommandExecutionResult> => {
+      if (unavailableTonalTrackIds.has(trackId)) {
+        const track = tracks.find((item) => item.id === trackId);
+        if (!tonalPadBankPath) {
+          return {
+            success: false,
+            code: 'TONAL_BANK_NOT_CONFIGURED',
+            message: 'Tonal pad bank is not configured'
+          };
+        }
+
+        const key = track?.source.type === 'tonal' ? track.source.key : '';
+        return {
+          success: false,
+          code: 'TONAL_KEY_UNAVAILABLE',
+          message: `Tonal pad key ${key} is not available in the current bank`
+        };
+      }
+
+      return playTrack(trackId);
+    },
+    [unavailableTonalTrackIds, tracks, tonalPadBankPath, playTrack]
   );
 
   const handleRemoteStopPlayback = useCallback((): RemoteCommandExecutionResult => {
@@ -470,6 +560,7 @@ export const MainPage = ({
 
     tracks,
     playingTrackId: isPlaying,
+    loadingTrackIds: loadingTrackIdsList,
     availableTonalKeys,
 
     fadingOutTrackId,
@@ -487,8 +578,6 @@ export const MainPage = ({
     metronomePulseMode,
     metronomeGrouping,
 
-    playbackProgress,
-    currentTime,
     duration,
 
     toggleMetronome: handleRemoteToggleMetronome,
@@ -498,7 +587,7 @@ export const MainPage = ({
     setMetronomeSubdivision: handleRemoteSetMetronomeSubdivision,
     setMetronomePulseMode: handleRemoteSetMetronomePulseMode,
     setMetronomeVolume: handleRemoteSetMetronomeVolume,
-    playTrack,
+    playTrack: handleRemotePlayTrack,
     stopPlayback: handleRemoteStopPlayback,
     updateRemoteTrack: handleRemoteUpdateTrack,
     setRemoteTrackVolume: handleRemoteSetTrackVolume,
@@ -532,9 +621,43 @@ export const MainPage = ({
     clearTracks(protectedTrackIds);
   }, [isPlaying, fadingOutTrackId, clearTracks]);
 
+  const handlePlayOrRelocate = useCallback(
+    (trackId: string) => {
+      if (unavailableTonalTrackIds.has(trackId)) {
+        const index = tracks.findIndex((track) => track.id === trackId);
+        if (index === -1) return;
+
+        const safeTrackId =
+          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(trackId)
+            : trackId;
+        const padEl = document.querySelector(`[data-track-id="${safeTrackId}"]`);
+        const rect = padEl?.getBoundingClientRect();
+        const position = rect
+          ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+          : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+
+        setContextMenu({
+          trackId,
+          index,
+          position
+        });
+        return;
+      }
+
+      if (missingTrackIds.has(trackId)) {
+        openModalForTrack(trackId);
+        return;
+      }
+
+      playTrack(trackId);
+    },
+    [unavailableTonalTrackIds, tracks, missingTrackIds, openModalForTrack, playTrack]
+  );
+
   useTracksMenu({
     tracks,
-    setTracks,
+    onImportTracks: checkImportedTracks,
     onAddFiles: handleAddFiles,
     onClearTracks: handleClearTracks
   });
@@ -573,9 +696,9 @@ export const MainPage = ({
   useTrackShortcuts({
     tracks,
     metronomeShortcut,
-    onTrackShortcut: (track) => playTrack(track.id),
+    onTrackShortcut: (track) => handlePlayOrRelocate(track.id),
     onMetronomeShortcut: metronome.toggle,
-    enabled: isActiveView && !isRecordingShortcut
+    enabled: isActiveView && !isRecordingShortcut && modalState === null
   });
 
   useEffect(() => {
@@ -594,21 +717,25 @@ export const MainPage = ({
     [beatAccentLevels, setBeatAccentLevels]
   );
 
-  const handleContextMenu = (trackId: string, index: number, event: React.MouseEvent) => {
-    event.preventDefault();
+  const handleContextMenu = useCallback(
+    (trackId: string, index: number, event: React.MouseEvent) => {
+      event.preventDefault();
 
-    setContextMenu({
-      trackId,
-      index,
-      position: { x: event.clientX, y: event.clientY }
-    });
-  };
+      setContextMenu({
+        trackId,
+        index,
+        position: { x: event.clientX, y: event.clientY }
+      });
+    },
+    []
+  );
 
   const handleChangeFile = async (trackId: string) => {
     const filePaths = await window.api.openFileDialog();
     if (!filePaths || filePaths.length === 0) return;
 
     changeTrackFile(trackId, filePaths[0]);
+    markTrackRelocated(trackId, filePaths[0]);
 
     setContextMenu(null);
   };
@@ -631,6 +758,7 @@ export const MainPage = ({
   const fallbackTrack = tracks[0];
   const activeMetronomeColor = metronomeColor || activeTrack?.color || fallbackTrack?.color;
   const contextMenuTrack = contextMenu ? tracks.find((t) => t.id === contextMenu.trackId) : null;
+  const contextMenuMissingReason = contextMenu ? getMissingReason(contextMenu.trackId) : null;
 
   return (
     <div className="app-container">
@@ -651,31 +779,33 @@ export const MainPage = ({
       <AddPadFab onAddFiles={handleAddFiles} onOpenPadSettings={onOpenPadSettings} />
 
       <main className="grid-container" onDragOver={handleDragOverGrid} onDrop={handleDropInGrid}>
-        {tracks.map((track, index) => (
-          <AudioButton
-            key={track.id}
-            track={track}
-            index={index}
-            isPlaying={isPlaying === track.id}
-            isLoading={loadingTrackIds.has(track.id)}
-            isFadingOut={fadingOutTrackId === track.id}
-            fadeOutDuration={configFadeOut}
-            playbackProgress={isPlaying === track.id ? playbackProgress : 0}
-            currentTime={isPlaying === track.id ? currentTime : 0}
-            duration={isPlaying === track.id ? duration : 0}
-            draggable
-            isDragging={draggedTrackId === track.id}
-            isDragOver={dragOverTrackId === track.id}
-            onDragStart={(event) => handleDragStart(track.id, event)}
-            onDragEnd={() => handleDragEnd()}
-            onDragEnter={(event) => handleDragEnter(track.id, event)}
-            onDragOver={(event) => handleDragOver(track.id, event)}
-            onDragLeave={() => handleDragLeave(track.id)}
-            onDrop={(event) => handleDrop(track.id, event)}
-            onClick={() => playTrack(track.id)}
-            onContextMenu={(event) => handleContextMenu(track.id, index, event)}
-          />
-        ))}
+        {tracks.map((track, index) => {
+          const missingReason = getMissingReason(track.id);
+          return (
+            <AudioButton
+              key={track.id}
+              track={track}
+              index={index}
+              isPlaying={isPlaying === track.id}
+              isLoading={loadingTrackIds.has(track.id)}
+              isFadingOut={fadingOutTrackId === track.id}
+              isMissing={missingReason !== null}
+              missingReason={missingReason}
+              fadeOutDuration={configFadeOut}
+              draggable
+              isDragging={draggedTrackId === track.id}
+              isDragOver={dragOverTrackId === track.id}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
+              onDragEnter={handleDragEnter}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onPlay={handlePlayOrRelocate}
+              onOpenContextMenu={handleContextMenu}
+            />
+          );
+        })}
       </main>
 
       {contextMenu && contextMenuTrack && (
@@ -685,6 +815,9 @@ export const MainPage = ({
           position={contextMenu.position}
           isPlaying={isPlaying === contextMenu.trackId}
           isFadingOut={fadingOutTrackId === contextMenu.trackId}
+          isMissing={contextMenuMissingReason !== null}
+          missingReason={contextMenuMissingReason}
+          onOpenPadSettings={onOpenPadSettings}
           onUpdate={handleUpdateTrack}
           onClose={() => setContextMenu(null)}
           onRemove={() => handleRemoveTrack(contextMenu.trackId)}
@@ -692,6 +825,23 @@ export const MainPage = ({
           onStop={stopPlayback}
           onShortcutRecordingChange={setIsRecordingShortcut}
           onShortcutChange={(key) => updateTrackShortcut(contextMenu.trackId, key)}
+        />
+      )}
+
+      {modalState && (
+        <MissingFilesModal
+          mode={modalState.mode}
+          items={modalState.items}
+          hasTonalWithoutBank={modalState.hasTonalWithoutBank}
+          lastSearchSummary={modalState.lastSearchSummary}
+          isSearching={isSearching}
+          focusedTrackId={modalState.focusedTrackId}
+          onReplaceItem={replaceItem}
+          onToggleRemoveItem={toggleRemoveItem}
+          onSearchInFolder={searchInFolder}
+          onOpenPadSettings={onOpenPadSettings}
+          onConfirm={confirmModal}
+          onDismiss={dismissModal}
         />
       )}
     </div>

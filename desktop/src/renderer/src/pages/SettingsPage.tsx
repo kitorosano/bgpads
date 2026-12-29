@@ -24,12 +24,15 @@ export const SettingsPage = ({
     setLanguage,
     setTheme,
     tracksOutputDeviceId,
+    tracksOutputDeviceLabel,
     metronomeOutputDeviceId,
-    setMetronomeOutputDeviceId,
-    setTracksOutputDeviceId
+    metronomeOutputDeviceLabel,
+    setMetronomeOutputDevice,
+    setTracksOutputDevice
   } = useAppConfig();
   const { t } = useI18n();
-  const devices = useAudioDevices();
+  const { devices, refresh, resolveOutputDevice } = useAudioDevices();
+  const [isRefreshingDevices, setIsRefreshingDevices] = useState(false);
   const [internalTab, setInternalTab] = useState<SettingsTab>(controlledTab ?? 'preferences');
 
   const activeTab = controlledTab ?? internalTab;
@@ -51,6 +54,48 @@ export const SettingsPage = ({
 
   const isLightTheme = theme === 'light';
   const isEnglish = language === 'en';
+
+  const resolvedTracksOutput = resolveOutputDevice(tracksOutputDeviceId, tracksOutputDeviceLabel);
+  const resolvedMetronomeOutput = resolveOutputDevice(
+    metronomeOutputDeviceId,
+    metronomeOutputDeviceLabel
+  );
+
+  const selectedTracksValue =
+    resolvedTracksOutput.status === 'rebound-by-label' && resolvedTracksOutput.matchedDevice
+      ? resolvedTracksOutput.matchedDevice.deviceId
+      : tracksOutputDeviceId || 'default';
+  const selectedMetronomeValue =
+    resolvedMetronomeOutput.status === 'rebound-by-label' && resolvedMetronomeOutput.matchedDevice
+      ? resolvedMetronomeOutput.matchedDevice.deviceId
+      : metronomeOutputDeviceId || 'default';
+
+  const handleRefreshDevices = async () => {
+    setIsRefreshingDevices(true);
+    try {
+      await refresh();
+    } finally {
+      setIsRefreshingDevices(false);
+    }
+  };
+
+  const handleTracksOutputChange = (deviceId: string) => {
+    if (!deviceId || deviceId === 'default') {
+      setTracksOutputDevice('default', '');
+      return;
+    }
+    const matched = devices.find((device) => device.deviceId === deviceId);
+    setTracksOutputDevice(deviceId, matched?.label ?? tracksOutputDeviceLabel);
+  };
+
+  const handleMetronomeOutputChange = (deviceId: string) => {
+    if (!deviceId || deviceId === 'default') {
+      setMetronomeOutputDevice('default', '');
+      return;
+    }
+    const matched = devices.find((device) => device.deviceId === deviceId);
+    setMetronomeOutputDevice(deviceId, matched?.label ?? metronomeOutputDeviceLabel);
+  };
 
   const activeTitle =
     activeTab === 'preferences'
@@ -142,7 +187,17 @@ export const SettingsPage = ({
           </section>
 
           <section className="settings-section-card">
-            <h2 className="settings-section-title">{t('audioOutputs')}</h2>
+            <div className="flex-between">
+              <h2 className="settings-section-title">{t('audioOutputs')}</h2>
+              <button
+                type="button"
+                className="hw-btn hw-btn--ghost settings-refresh-btn"
+                onClick={handleRefreshDevices}
+                disabled={isRefreshingDevices}
+              >
+                {t('refreshDevices')}
+              </button>
+            </div>
 
             <div className="settings-control-group">
               <label className="settings-field-label" htmlFor="pads-output-select">
@@ -151,16 +206,24 @@ export const SettingsPage = ({
               <select
                 id="pads-output-select"
                 className="form-control"
-                value={tracksOutputDeviceId || 'default'}
-                onChange={(e) => setTracksOutputDeviceId(e.target.value)}
+                value={selectedTracksValue}
+                onChange={(e) => handleTracksOutputChange(e.target.value)}
               >
                 <option value="default">{t('defaultOutput')}</option>
+                {resolvedTracksOutput.status === 'disconnected' && tracksOutputDeviceId && (
+                  <option value={tracksOutputDeviceId}>
+                    {tracksOutputDeviceLabel || tracksOutputDeviceId} ({t('deviceDisconnected')})
+                  </option>
+                )}
                 {devices.map((device) => (
                   <option key={device.deviceId} value={device.deviceId}>
                     {device.label}
                   </option>
                 ))}
               </select>
+              {resolvedTracksOutput.status === 'disconnected' && (
+                <p className="settings-device-warning">{t('deviceFallbackNotice')}</p>
+              )}
             </div>
 
             <div className="settings-control-group">
@@ -170,16 +233,25 @@ export const SettingsPage = ({
               <select
                 id="metronome-output-select"
                 className="form-control"
-                value={metronomeOutputDeviceId || 'default'}
-                onChange={(e) => setMetronomeOutputDeviceId(e.target.value)}
+                value={selectedMetronomeValue}
+                onChange={(e) => handleMetronomeOutputChange(e.target.value)}
               >
                 <option value="default">{t('defaultOutput')}</option>
+                {resolvedMetronomeOutput.status === 'disconnected' && metronomeOutputDeviceId && (
+                  <option value={metronomeOutputDeviceId}>
+                    {metronomeOutputDeviceLabel || metronomeOutputDeviceId} (
+                    {t('deviceDisconnected')})
+                  </option>
+                )}
                 {devices.map((device) => (
                   <option key={device.deviceId} value={device.deviceId}>
                     {device.label}
                   </option>
                 ))}
               </select>
+              {resolvedMetronomeOutput.status === 'disconnected' && (
+                <p className="settings-device-warning">{t('deviceFallbackNotice')}</p>
+              )}
             </div>
           </section>
         </div>

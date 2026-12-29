@@ -1,5 +1,5 @@
 import type { RemoteTrack } from '@bgpads/shared';
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import { useInterpolatedPlayback } from '../hooks/useInterpolatedPlayback';
 import type { SendRemoteCommand } from '../types';
@@ -13,6 +13,7 @@ interface Props {
   isEditMode: boolean;
   disabled: boolean;
   tracks: RemoteTrack[];
+  loadingTrackIds: string[];
   playingTrackId: string | null;
   currentTime: number;
   duration: number;
@@ -28,6 +29,7 @@ export function PadGrid({
   isEditMode,
   disabled,
   tracks,
+  loadingTrackIds,
   playingTrackId,
   currentTime,
   duration,
@@ -39,6 +41,8 @@ export function PadGrid({
   onSelectTrack
 }: Props) {
   const { t } = useI18n();
+
+  const loadingSet = useMemo(() => new Set(loadingTrackIds), [loadingTrackIds]);
 
   const { currentTime: displayTime, progress: displayProgress } = useInterpolatedPlayback({
     playingTrackId,
@@ -68,7 +72,8 @@ export function PadGrid({
       return;
     }
 
-    if (disabled || pendingPlayTrackIdRef.current === trackId) return;
+    const isLoading = loadingSet.has(trackId);
+    if (disabled || isLoading || pendingPlayTrackIdRef.current === trackId) return;
 
     triggerHapticFeedback();
 
@@ -191,6 +196,7 @@ export function PadGrid({
       {tracks.map((track) => {
         const isPlaying = track.id === playingTrackId;
         const isFading = track.id === fadingOutTrackId;
+        const isLoading = !isEditMode && loadingSet.has(track.id);
         const isPending = !isEditMode && track.id === pendingPlayTrackId;
 
         return (
@@ -199,14 +205,15 @@ export function PadGrid({
             type="button"
             className={`pad 
               ${isPlaying ? 'pad--playing' : isFading ? 'pad--fading' : ''} 
+              ${isLoading ? 'pad--loading' : ''}
               ${isPending ? 'pad--pending' : ''}
               ${isEditMode ? 'pad--editing' : ''} 
               ${draggedTrackId === track.id ? 'pad--dragging' : ''}
               ${targetTrackId === track.id ? 'pad--drop-target' : ''}
           `}
             style={{ '--pad-color': track.color } as CSSProperties}
-            disabled={disabled || (isEditMode && isReordering)}
-            aria-busy={isPending}
+            disabled={disabled || isLoading || (isEditMode && isReordering)}
+            aria-busy={isPending || isLoading}
             onClick={() => void handleOnClick(track.id)}
             data-track-id={track.id}
           >
@@ -227,6 +234,18 @@ export function PadGrid({
               </span>
             )}
             <strong className="pad__name">{track.name}</strong>
+
+            {isLoading && !isPlaying && !isFading && (
+              <>
+                <span className="pad__loading-badge" role="status">
+                  <span className="pad__loading-spinner" aria-hidden="true" />
+                  <span>{t('preloading')}</span>
+                </span>
+                <span className="pad__loading-bar" aria-hidden="true">
+                  <span className="pad__loading-bar-fill" />
+                </span>
+              </>
+            )}
 
             {isFading && <span className="pad__state">{t('fading')}</span>}
             {isFading && fadeOutStartedAt !== null && (

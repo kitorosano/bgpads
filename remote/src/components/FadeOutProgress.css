@@ -17,7 +17,7 @@
   width: 100%;
   height: 100%;
 
-  background: var(--tertiary);
+  background: var(--pad-color, var(--tertiary));
   border-radius: inherit;
 
   transform-origin: left center;

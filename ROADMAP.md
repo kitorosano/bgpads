@@ -108,7 +108,7 @@ Registro vivo de funcionalidades implementadas, trabajo en progreso, deuda técn
 ### Fase 5 — Higiene y estabilización (P2 · Media)
 > Limpieza técnica y preparación para configuración productiva.
 
-- [x] Restaurar `CONFIG_FILE_NAME` a `'bgpads-config.json'` con migración segura del formato de configuración.
+- [x] Restaurar `CONFIG_FILE_NAME` a `'bgpads-config.json'` con migración segura del archivo `bgpads-config-test.json` → `bgpads-config.json`.
 - [x] Limpiar archivos residuales (`src/renderer/src/components/TonalPadPicker.tsx`, `preview_metronome.html`) y corregir rutas de imágenes en `README.md`.
 
 ---
@@ -120,3 +120,34 @@ Registro vivo de funcionalidades implementadas, trabajo en progreso, deuda técn
 - [x] PWA instalable completa en `@bgpads/remote` (manifest, iconos y app shell offline).
 - [x] Soporte de formatos de audio adicionales (WAV, OGG, FLAC, M4A) y opción de loop por pad.
 - [x] Pipeline de releases automatizado y auto-actualizaciones con `electron-updater`.
+
+---
+
+## Mejoras implementadas (Post-v3.0.0)
+
+### Migración de configuración legacy (v1.2.0 → v3.0.0)
+- [x] Normalizar y migrar automáticamente el esquema de `tracks[]` desde `bgpads-config.json` de **v1.2.0** al formato actual (con backup previo antes de sobrescribir):
+  - `file: string` → `source: { type: 'file', path: string }`.
+  - Agregar `keybindingMode` por defecto (`'custom'` si tenía atajo asignado, `'auto'` en caso contrario).
+  - Completar `bpm` y `timeSignature` cuando falten usando los valores por defecto configurados.
+
+### Setlists portables y archivos faltantes (estilo OBS)
+- [x] Detectar archivos de audio inexistentes/no encontrados al importar un setlist (o al cargar pads) desde otro equipo, usuario o estructura de carpetas.
+- [x] Mostrar un modal/asistente de **archivos faltantes** (similar a OBS) listando cada pad afectado y su ruta original, sin romper ni bloquear la aplicación.
+- [x] Permitir **reemplazar / relocalizar** cada archivo faltante manualmente desde el selector de archivos (y opcionalmente buscar/reemapear por carpeta base o nombre de archivo) antes de completar la carga del pad.
+
+### Remote — Onboarding, conexión manual y desconexión
+- [x] Mejorar la pantalla inicial de `@bgpads/remote` cuando no logra reconectarse o es la primera vez que ingresa:
+  - Incluir onboarding inicial explicando cómo funciona la app y guiando al usuario a abrir la sección de conexión remota en Desktop.
+  - Permitir elegir según sistema operativo (**iOS** / **Android**) entre ingresar la **IP** o el **nombre del equipo** (`.local`) para conectarse.
+- [x] Agregar opción de **desconexión manual** en `@bgpads/remote` una vez establecida la conexión, con diálogo de confirmación previo antes de desconectarse/volver a la pantalla de conexión.
+
+### Rendimiento y consumo de recursos (Desktop / Electron)
+- [x] Auditar y optimizar el uso de CPU y memoria de la aplicación de escritorio más allá de la precarga de audio (reducir overhead típico de Electron en idle, renders/animaciones continuas, timers, IPC y ciclo de vida de recursos; incluye Web Worker para el scheduler de 25 ms del metrónomo).
+
+### Dispositivos de salida de audio y hot-plug (Desktop)
+- [x] Corregir sincronización y hot-plug de dispositivos de salida (`tracksOutputDeviceId` / `metronomeOutputDeviceId`) cuando se conectan después de iniciar la app:
+  - Escuchar `devicechange` globalmente (no solo en `SettingsPage`), re-enumerar dispositivos y re-aplicar el ruteo automáticamente al conectar o desconectar hardware.
+  - Guardar metadatos de respaldo (`label`) junto al `deviceId` para recuperar el dispositivo si Chromium le asigna un nuevo ID al reconectarse.
+  - Reciclar/recrear el `AudioContext` (conservando `AudioBufferCache` y re-conectando el grafo) o migrar el sink con fallback robusto (`new AudioContext({ sinkId })`) cuando `setSinkId()` falle o quede desincronizado.
+  - Mostrar en `SettingsPage` el estado real del dispositivo configurado (conectado vs. desconectado / usando salida por defecto temporalmente) en lugar de ocultar silenciosamente el ID guardado.

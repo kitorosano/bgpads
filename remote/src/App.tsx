@@ -2,6 +2,7 @@ import type { RemoteTrack, TonalPadKey } from '@bgpads/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import { ConnectionScreen } from './components/ConnectionScreen';
+import { DisconnectConfirmDialog } from './components/DisconnectConfirmDialog';
 import { MetronomeControlSheet } from './components/MetronomeControlSheet';
 import { MetronomeFab } from './components/MetronomeFab';
 import { PadEditor } from './components/PadEditor';
@@ -20,6 +21,8 @@ function App() {
     status,
     remoteState,
     lastHost,
+    activeHost,
+    reconnectAttempt,
     authRequired,
     authPending,
     authError,
@@ -35,6 +38,7 @@ function App() {
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [isTonalPickerOpen, setIsTonalPickerOpen] = useState(false);
   const [isMetronomeSheetOpen, setIsMetronomeSheetOpen] = useState(false);
+  const [isDisconnectDialogOpen, setIsDisconnectDialogOpen] = useState(false);
   const [commandError, setCommandError] = useState<string | null>(null);
   const errorTimerRef = useRef<number | null>(null);
 
@@ -72,6 +76,8 @@ function App() {
       <ConnectionScreen
         status={status}
         lastHost={lastHost}
+        activeHost={activeHost}
+        reconnectAttempt={reconnectAttempt}
         authRequired={authRequired}
         authPending={authPending}
         authError={authError}
@@ -89,6 +95,16 @@ function App() {
     setIsTonalPickerOpen(false);
     setIsMetronomeSheetOpen(false);
     dismissCommandError();
+  };
+
+  const handleConfirmDisconnect = () => {
+    setIsEditMode(false);
+    setSelectedTrackId(null);
+    setIsTonalPickerOpen(false);
+    setIsMetronomeSheetOpen(false);
+    setIsDisconnectDialogOpen(false);
+    dismissCommandError();
+    disconnect();
   };
 
   const handleOnSave = async (
@@ -172,6 +188,7 @@ function App() {
         status={status}
         onToggleEditMode={handleToggleEditMode}
         onOpenMetronomeSheet={() => setIsMetronomeSheetOpen(true)}
+        onRequestDisconnect={() => setIsDisconnectDialogOpen(true)}
       />
 
       {commandError && (
@@ -192,6 +209,7 @@ function App() {
         isEditMode={isEditMode}
         disabled={status !== 'connected'}
         tracks={remoteState.tracks}
+        loadingTrackIds={remoteState.loadingTrackIds ?? []}
         playingTrackId={remoteState.playingTrackId}
         fadingOutTrackId={remoteState.fadingOutTrackId}
         fadeOutDuration={remoteState.fadeOutDuration}
@@ -268,6 +286,13 @@ function App() {
           disabled={status !== 'connected'}
           onSelect={handleAddTonalPad}
           onClose={() => setIsTonalPickerOpen(false)}
+        />
+      )}
+
+      {isDisconnectDialogOpen && (
+        <DisconnectConfirmDialog
+          onCancel={() => setIsDisconnectDialogOpen(false)}
+          onConfirm={handleConfirmDisconnect}
         />
       )}
     </main>

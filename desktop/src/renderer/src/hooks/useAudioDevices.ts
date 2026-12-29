@@ -1,38 +1,55 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  audioOutputManager,
+  resolveOutputDevice,
+  type AudioOutputDevice,
+  type ResolvedOutputDevice
+} from '../audio/audioOutputManager';
 
-export interface AudioDevice {
-  deviceId: string;
-  label: string;
-}
+export type AudioDevice = AudioOutputDevice;
+
+const areListsEqual = (a: AudioOutputDevice[], b: AudioOutputDevice[]): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i].deviceId !== b[i].deviceId || a[i].label !== b[i].label) {
+      return false;
+    }
+  }
+  return true;
+};
 
 export const useAudioDevices = () => {
-  const [devices, setDevices] = useState<AudioDevice[]>([]);
+  const [devices, setDevices] = useState<AudioOutputDevice[]>(() =>
+    audioOutputManager.getDevices()
+  );
 
   useEffect(() => {
-    const getDevices = async () => {
-      try {
-        // Request permission if needed? Usually for enumeration it's fine if we don't need labels,
-        // but for labels we often need getUserMedia permissions. Electron usually grants this.
-        const allDevices = await navigator.mediaDevices.enumerateDevices();
-        const audioOutputs = allDevices
-          .filter((device) => device.kind === 'audiooutput')
-          .map((device) => ({
-            deviceId: device.deviceId,
-            label: device.label || `Speaker (${device.deviceId.slice(0, 5)}...)`
-          }));
-        setDevices(audioOutputs);
-      } catch (err) {
-        console.error('Failed to enumerate devices:', err);
-      }
-    };
+    const unsubscribe = audioOutputManager.subscribe((nextDevices) => {
+      setDevices((prev) => (areListsEqual(prev, nextDevices) ? prev : nextDevices));
+    });
 
-    getDevices();
+    const current = audioOutputManager.getDevices();
+    setDevices((prev) => (areListsEqual(prev, current) ? prev : current));
 
-    navigator.mediaDevices.addEventListener('devicechange', getDevices);
-    return () => {
-      navigator.mediaDevices.removeEventListener('devicechange', getDevices);
-    };
+    return unsubscribe;
   }, []);
 
-  return devices;
+  const refresh = useCallback(async () => {
+    const nextDevices = await audioOutputManager.refresh();
+    setDevices((prev) => (areListsEqual(prev, nextDevices) ? prev : nextDevices));
+    return nextDevices;
+  }, []);
+
+  const resolve = useCallback(
+    (preferredId?: string, preferredLabel?: string): ResolvedOutputDevice => {
+      return resolveOutputDevice(preferredId, preferredLabel, devices);
+    },
+    [devices]
+  );
+
+  return {
+    devices,
+    refresh,
+    resolveOutputDevice: resolve
+  };
 };

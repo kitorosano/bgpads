@@ -25,6 +25,10 @@ export const translations = {
     padsOutput: 'Salida de Pads',
     metronomeOutput: 'Salida de Metrónomo',
     defaultOutput: 'Predeterminado',
+    deviceDisconnected: 'desconectado',
+    deviceFallbackNotice:
+      'Dispositivo no conectado. Usando la salida predeterminada temporalmente hasta que se reconecte.',
+    refreshDevices: 'Actualizar',
 
     // Navigation
     backToPads: 'Pads',
@@ -187,7 +191,40 @@ export const translations = {
     remoteClientPendingPin: 'Esperando PIN',
     remoteClientDisconnect: 'Desconectar',
     remoteClientDisconnecting: 'Desconectando...',
-    remoteClientUnknownDevice: 'Dispositivo desconocido'
+    remoteClientUnknownDevice: 'Dispositivo desconocido',
+
+    // Missing Files Relocation
+    missingFilesTitle: 'Archivos de audio faltantes',
+    missingFilesStartupDesc:
+      'Algunos pads apuntan a archivos que no se encuentran en este equipo. Relocalízalos o elimínalos antes de tocar.',
+    missingFilesImportDesc:
+      'El setlist importado tiene archivos que no se encuentran en esta ruta. Relocalízalos antes de aplicarlo.',
+    missingFilesTonalBankWarning:
+      'Este setlist contiene pads tonales, pero no hay una carpeta de banco tonal configurada en este equipo.',
+    missingFilesSearchInFolder: 'Buscar en carpeta...',
+    missingFilesSearching: 'Buscando...',
+    missingFilesSearchSummary: 'Se encontraron {found} de {total} archivos',
+    missingFilesStatusMissing: 'Faltante',
+    missingFilesStatusRelocated: 'Relocalizado',
+    missingFilesStatusRemove: 'Eliminar',
+    missingFilesReplace: 'Reemplazar',
+    missingFilesRemovePad: 'Eliminar pad',
+    missingFilesRestorePad: 'Conservar',
+    missingFilesActiveCannotRemove: 'No se puede eliminar un pad en reproducción o fundido',
+    missingFilesSummaryCounts:
+      '{relocated} relocalizados · {removed} a eliminar · {missing} faltantes',
+    missingFilesCancel: 'Cancelar',
+    missingFilesImportSetlist: 'Importar setlist',
+    missingFilesIgnoreForNow: 'Ignorar por ahora',
+    missingFilesApplyChanges: 'Aplicar cambios',
+    missingFileBadge: 'Archivo faltante — clic para relocalizar',
+    missingFileShort: 'FALTANTE',
+    relocateFile: 'Relocalizar archivo',
+    missingTonalBadge: 'Pad tonal {key} no disponible en el banco actual — clic para opciones',
+    unavailableTonalShort: 'NO DISPONIBLE',
+    missingTonalDescription:
+      'El pad tonal {key} no está disponible en el banco actual. Cambia el archivo fuente, elige otro banco tonal o agrega el archivo faltante a la carpeta del banco.',
+    changeSourceFile: 'Cambiar archivo fuente'
   },
   en: {
     loading: 'Loading configuration and tracks.',
@@ -215,6 +252,10 @@ export const translations = {
     defaultOutput: 'Default',
     padsOutput: 'Pads Output',
     metronomeOutput: 'Metronome Output',
+    deviceDisconnected: 'disconnected',
+    deviceFallbackNotice:
+      'Device disconnected. Temporarily using default output until it reconnects.',
+    refreshDevices: 'Refresh',
 
     // Navigation
     backToPads: 'Pads',
@@ -376,6 +417,38 @@ export const translations = {
     remoteClientPendingPin: 'Pending PIN',
     remoteClientDisconnect: 'Disconnect',
     remoteClientDisconnecting: 'Disconnecting...',
-    remoteClientUnknownDevice: 'Unknown device'
+    remoteClientUnknownDevice: 'Unknown device',
+
+    // Missing Files Relocation
+    missingFilesTitle: 'Missing Audio Files',
+    missingFilesStartupDesc:
+      'Some pads reference files that could not be found on this computer. Relocate or remove them before playing.',
+    missingFilesImportDesc:
+      'The imported setlist references files that could not be found at these paths. Relocate them before applying.',
+    missingFilesTonalBankWarning:
+      'This setlist includes tonal pads, but no tonal pad bank folder is configured on this computer.',
+    missingFilesSearchInFolder: 'Search in folder...',
+    missingFilesSearching: 'Searching...',
+    missingFilesSearchSummary: 'Found {found} of {total} files',
+    missingFilesStatusMissing: 'Missing',
+    missingFilesStatusRelocated: 'Relocated',
+    missingFilesStatusRemove: 'Remove',
+    missingFilesReplace: 'Replace',
+    missingFilesRemovePad: 'Remove pad',
+    missingFilesRestorePad: 'Keep',
+    missingFilesActiveCannotRemove: 'Cannot remove a pad that is playing or fading out',
+    missingFilesSummaryCounts: '{relocated} relocated · {removed} to remove · {missing} missing',
+    missingFilesCancel: 'Cancel',
+    missingFilesImportSetlist: 'Import setlist',
+    missingFilesIgnoreForNow: 'Ignore for now',
+    missingFilesApplyChanges: 'Apply changes',
+    missingFileBadge: 'Missing file — click to relocate',
+    missingFileShort: 'MISSING',
+    relocateFile: 'Relocate file',
+    missingTonalBadge: 'Tonal pad {key} is unavailable in the current bank — click for options',
+    unavailableTonalShort: 'UNAVAILABLE',
+    missingTonalDescription:
+      'Tonal pad {key} is not available in the current bank. Change the source file, pick another tonal bank, or add the missing tone file to the bank folder.',
+    changeSourceFile: 'Change source file'
   }
 };

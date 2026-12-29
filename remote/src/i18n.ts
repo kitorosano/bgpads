@@ -5,9 +5,43 @@ const es = {
 
   desktopIpPlaceholder: 'IP del escritorio',
 
+  onboardingTitle: 'Cómo conectarte',
+  onboardingShowToggle: '¿Cómo me conecto?',
+  onboardingDismiss: 'Entendido',
+  onboardingStep1: 'Abrí BGPads Desktop en la misma red Wi-Fi o Tailscale.',
+  onboardingStep2: 'Andá a Archivo → Control remoto en Desktop.',
+  onboardingStep3: 'Escaneá el código QR o ingresá la dirección acá abajo.',
+
+  platformLabel: 'Sistema de tu dispositivo',
+  platformIos: 'iOS',
+  platformAndroid: 'Android',
+  connectionModeLabel: 'Modo de dirección',
+  hostModeMdns: 'Nombre (.local)',
+  hostModeIp: 'IP',
+  hintIosMdns: 'Recomendado en iOS: el nombre .local usa mDNS nativo de Apple.',
+  hintIosIp: 'Usá la IP local o dirección Tailscale (.ts.net) si .local no resuelve.',
+  hintAndroidIp: 'Recomendado en Android: los nombres .local pueden fallar en algunos equipos.',
+  hintAndroidMdns:
+    'Aviso: algunos dispositivos Android no resuelven direcciones .local. Si falla, probá con IP.',
+  hostInputLabelMdns: 'Nombre de la computadora (.local)',
+  hostInputLabelIp: 'Dirección IP o Tailscale',
+  hostPlaceholderMdns: 'mi-pc.local',
+  hostPlaceholderIp: '192.168.1.50',
+  targetPreviewLabel: 'Destino',
+
+  reconnectWarningTitle: 'No se pudo reconectar con {host}',
+  reconnectWarningBody:
+    'Intento #{attempt}. Verificá que BGPads Desktop siga abierto y en la misma red.',
+  reconnectEditAddress: 'Detener y editar dirección',
+
   connect: 'Conectar',
   disconnect: 'Desconectar',
   disconnecting: 'Desconectando...',
+  disconnectRemote: 'Desconectar control remoto',
+  disconnectConfirmTitle: '¿Desconectar control remoto?',
+  disconnectConfirmMessage:
+    'Esto cierra esta sesión remota sin detener el audio ni el metrónomo en BGPads Desktop.',
+  cancel: 'Cancelar',
   connectionStatus: 'Estado de la conexión',
 
   pinRequiredTitle: 'PIN requerido',
@@ -55,6 +89,7 @@ const es = {
 
   playing: 'Reproduciendo',
   fading: 'Fundiendo',
+  preloading: 'Precargando...',
 
   statusDisconnected: 'Desconectado',
   statusConnecting: 'Conectando',
@@ -117,6 +152,9 @@ const es = {
   errorInvalidPin: 'PIN incorrecto. Revisalo e intentá de nuevo.',
   errorTooManyAttempts: 'Demasiados intentos fallidos. Esperá 15 segundos e intentá de nuevo.',
   errorDisconnectedByHost: 'Desconectado por BGPads Desktop.',
+  errorInvalidHost: 'Ingresá una dirección válida sin espacios.',
+  errorInvalidIp: 'Ingresá una IPv4 válida (ej. 192.168.1.50) o dirección .ts.net.',
+  errorInvalidMdns: 'Ingresá un nombre .local válido (ej. mi-pc o mi-pc.local).',
   errorCommandFailed: 'No se pudo completar la acción en BGPads Desktop.',
   errorUnknown: 'Ocurrió un error inesperado al comunicarse con BGPads Desktop.'
 } as const;
@@ -130,9 +168,43 @@ const en: Record<TranslationKey, string> = {
 
   desktopIpPlaceholder: 'Desktop IP',
 
+  onboardingTitle: 'How to connect',
+  onboardingShowToggle: 'How do I connect?',
+  onboardingDismiss: 'Got it',
+  onboardingStep1: 'Open BGPads Desktop on the same Wi-Fi or Tailscale network.',
+  onboardingStep2: 'Go to File → Remote Control on Desktop.',
+  onboardingStep3: 'Scan the QR code or enter the address below.',
+
+  platformLabel: 'Your device',
+  platformIos: 'iOS',
+  platformAndroid: 'Android',
+  connectionModeLabel: 'Address mode',
+  hostModeMdns: 'Computer name (.local)',
+  hostModeIp: 'IP',
+  hintIosMdns: 'Recommended on iOS: .local names use Apple’s native mDNS.',
+  hintIosIp: 'Use the local IP or Tailscale (.ts.net) address if .local doesn’t resolve.',
+  hintAndroidIp: 'Recommended on Android: .local names may fail on some devices.',
+  hintAndroidMdns:
+    'Note: some Android devices cannot resolve .local addresses. Try IP if it fails.',
+  hostInputLabelMdns: 'Computer name (.local)',
+  hostInputLabelIp: 'IP or Tailscale address',
+  hostPlaceholderMdns: 'my-pc.local',
+  hostPlaceholderIp: '192.168.1.50',
+  targetPreviewLabel: 'Target',
+
+  reconnectWarningTitle: 'Could not reconnect to {host}',
+  reconnectWarningBody:
+    'Attempt #{attempt}. Check that BGPads Desktop is still open on the same network.',
+  reconnectEditAddress: 'Stop and edit address',
+
   connect: 'Connect',
   disconnect: 'Disconnect',
   disconnecting: 'Disconnecting...',
+  disconnectRemote: 'Disconnect remote',
+  disconnectConfirmTitle: 'Disconnect remote control?',
+  disconnectConfirmMessage:
+    'This closes this remote session without stopping audio or the metronome on BGPads Desktop.',
+  cancel: 'Cancel',
   connectionStatus: 'Connection status',
 
   pinRequiredTitle: 'PIN required',
@@ -180,6 +252,7 @@ const en: Record<TranslationKey, string> = {
 
   playing: 'Playing',
   fading: 'Fading',
+  preloading: 'Preloading...',
 
   statusDisconnected: 'Disconnected',
   statusConnecting: 'Connecting',
@@ -241,6 +314,9 @@ const en: Record<TranslationKey, string> = {
   errorInvalidPin: 'Invalid PIN. Check it and try again.',
   errorTooManyAttempts: 'Too many failed attempts. Wait 15 seconds and try again.',
   errorDisconnectedByHost: 'Disconnected by BGPads Desktop.',
+  errorInvalidHost: 'Enter a valid address with no spaces.',
+  errorInvalidIp: 'Enter a valid IPv4 (e.g. 192.168.1.50) or .ts.net address.',
+  errorInvalidMdns: 'Enter a valid .local name (e.g. my-pc or my-pc.local).',
   errorCommandFailed: 'Could not complete the action on BGPads Desktop.',
   errorUnknown: 'An unexpected error occurred while communicating with BGPads Desktop.'
 };

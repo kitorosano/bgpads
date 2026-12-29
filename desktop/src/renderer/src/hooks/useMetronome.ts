@@ -6,21 +6,23 @@ import {
 } from '@bgpads/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_METRONOME_TIME_SIGNATURE } from '../../../constants';
+import {
+  audioOutputManager,
+  createContextWithSink,
+  getContextSinkId,
+  setContextSinkId,
+  type OutputDeviceStatus
+} from '../audio/audioOutputManager';
 import { useAppConfig } from './useAppConfig';
 
-type AudioContextWithSinkId = AudioContext & {
-  setSinkId: (sinkId: string) => Promise<void>;
-};
-
-type WindowWithWebkitAudioContext = Window & {
-  webkitAudioContext?: typeof AudioContext;
-};
+type OutputSyncReason = 'config-change' | 'devicechange' | 'before-start';
 
 const LOOKAHEAD_MS = 25.0;
 const SCHEDULE_AHEAD_SECONDS = 0.1;
 const STALE_CLOCK_THRESHOLD_SECONDS = 0.2;
 const VOLUME_RAMP_TIME_CONSTANT = 0.015;
 const MIN_DECAY_SECONDS = 0.015;
+const STOP_SUSPEND_DELAY_MS = 120;
 
 export const useMetronome = (
   bpm: number,
@@ -32,6 +34,7 @@ export const useMetronome = (
     metronomeDecay,
     metronomeHarmonicCount,
     metronomeOutputDeviceId,
+    metronomeOutputDeviceLabel,
     metronomeVolume,
     metronomeAccentFrequency,
     metronomeAccentDecay,
@@ -43,15 +46,31 @@ export const useMetronome = (
 
   const [isPlaying, setIsPlaying] = useState(false);
   const isPlayingRef = useRef(false);
+  const startTokenRef = useRef(0);
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
+  // PeriodicWave instances are bound to the AudioContext that created them.
+  // Always clear this cache when recycling AudioContext!
   const periodicWaveCacheRef = useRef<Map<number, PeriodicWave>>(new Map());
   const nextNoteTimeRef = useRef<number>(0);
-  const timerIDRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const workerRef = useRef<Worker | null>(null);
+  const workerUnavailableRef = useRef(false);
+  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suspendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const beatTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
   const currentBeatRef = useRef<number>(0);
   const currentSubTickRef = useRef<number>(0);
+
+  const preferredOutputRef = useRef<{ id: string; label: string }>({
+    id: metronomeOutputDeviceId,
+    label: metronomeOutputDeviceLabel
+  });
+  const appliedSinkIdRef = useRef<string | null>(null);
+  const lastDeviceStatusRef = useRef<OutputDeviceStatus>('default');
+  const outputSyncPromiseRef = useRef<Promise<void>>(Promise.resolve());
 
   const parsedMeter = useMemo<ParsedMeter>(
     () => parseTimeSignature(timeSignature),
@@ -136,20 +155,17 @@ export const useMetronome = (
     onBeatRef.current = onBeat;
   }, [onBeat]);
 
-  const applyOutputDevice = useCallback((ctx: AudioContext, deviceId: string) => {
-    if (!('setSinkId' in ctx)) return;
-    const sinkId = !deviceId || deviceId === 'default' ? '' : deviceId;
-    (ctx as AudioContextWithSinkId)
-      .setSinkId(sinkId)
-      .catch((err) => console.warn('Failed to set metronome output:', err));
+  const clearPendingSuspend = useCallback(() => {
+    if (suspendTimerRef.current !== null) {
+      clearTimeout(suspendTimerRef.current);
+      suspendTimerRef.current = null;
+    }
   }, []);
 
-  useEffect(() => {
-    const ctx = audioContextRef.current;
-    if (ctx) {
-      applyOutputDevice(ctx, metronomeOutputDeviceId);
-    }
-  }, [metronomeOutputDeviceId, applyOutputDevice]);
+  const clearPendingTimeouts = useCallback(() => {
+    beatTimeoutsRef.current.forEach((id) => clearTimeout(id));
+    beatTimeoutsRef.current.clear();
+  }, []);
 
   const getPeriodicWave = useCallback(
     (ctx: AudioContext, rawHarmonicCount: number): PeriodicWave => {
@@ -274,7 +290,7 @@ export const useMetronome = (
     [getPeriodicWave]
   );
 
-  const scheduler = useCallback(() => {
+  const runSchedulerTick = useCallback(() => {
     const ctx = audioContextRef.current;
     if (!ctx || !isPlayingRef.current) return;
 
@@ -286,83 +302,313 @@ export const useMetronome = (
       scheduleNote(nextNoteTimeRef.current, currentBeatRef.current, currentSubTickRef.current);
       advancePointer();
     }
-
-    timerIDRef.current = setTimeout(scheduler, LOOKAHEAD_MS);
   }, [scheduleNote, advancePointer]);
 
-  const ensureAudioGraph = useCallback((): AudioContext | null => {
-    if (!audioContextRef.current) {
-      const AudioContextCtor =
-        window.AudioContext || (window as WindowWithWebkitAudioContext).webkitAudioContext;
-      if (!AudioContextCtor) return null;
-      audioContextRef.current = new AudioContextCtor();
+  const stopSchedulerLoop = useCallback(() => {
+    if (workerRef.current) {
+      workerRef.current.postMessage({ type: 'stop' });
     }
-
-    const ctx = audioContextRef.current;
-
-    if (!masterGainRef.current) {
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(Math.max(0, volumeRef.current), ctx.currentTime);
-      masterGain.connect(ctx.destination);
-      masterGainRef.current = masterGain;
+    if (fallbackTimerRef.current !== null) {
+      clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
     }
-
-    return ctx;
   }, []);
 
-  const clearPendingTimeouts = useCallback(() => {
-    beatTimeoutsRef.current.forEach((id) => clearTimeout(id));
-    beatTimeoutsRef.current.clear();
+  const scheduleFallbackTick = useCallback(() => {
+    if (fallbackTimerRef.current !== null) {
+      clearTimeout(fallbackTimerRef.current);
+    }
+
+    fallbackTimerRef.current = setTimeout(() => {
+      fallbackTimerRef.current = null;
+      if (!isPlayingRef.current) return;
+      runSchedulerTick();
+      scheduleFallbackTick();
+    }, LOOKAHEAD_MS);
+  }, [runSchedulerTick]);
+
+  const startSchedulerLoop = useCallback(() => {
+    stopSchedulerLoop();
+
+    if (workerRef.current && !workerUnavailableRef.current) {
+      workerRef.current.postMessage({ type: 'start', intervalMs: LOOKAHEAD_MS });
+      return;
+    }
+
+    scheduleFallbackTick();
+  }, [stopSchedulerLoop, scheduleFallbackTick]);
+
+  const runSchedulerTickRef = useRef(runSchedulerTick);
+  useEffect(() => {
+    runSchedulerTickRef.current = runSchedulerTick;
+  }, [runSchedulerTick]);
+
+  useEffect(() => {
+    if (typeof Worker === 'undefined') {
+      workerUnavailableRef.current = true;
+      return;
+    }
+
+    let worker: Worker | null = null;
+    try {
+      worker = new Worker(new URL('../workers/metronomeWorker.ts', import.meta.url), {
+        type: 'module'
+      });
+
+      worker.addEventListener('message', (event: MessageEvent<{ type: string }>) => {
+        if (event.data?.type === 'tick') {
+          runSchedulerTickRef.current();
+        }
+      });
+
+      worker.addEventListener('error', (error) => {
+        console.warn('Metronome worker failed; falling back to setTimeout:', error);
+        workerUnavailableRef.current = true;
+        if (workerRef.current === worker) {
+          workerRef.current = null;
+        }
+        worker?.terminate();
+        if (isPlayingRef.current) {
+          scheduleFallbackTick();
+        }
+      });
+
+      workerRef.current = worker;
+      workerUnavailableRef.current = false;
+    } catch (error) {
+      console.warn('Failed to instantiate metronome worker; falling back to setTimeout:', error);
+      workerUnavailableRef.current = true;
+      workerRef.current = null;
+    }
+
+    return () => {
+      if (worker) {
+        worker.postMessage({ type: 'stop' });
+        worker.terminate();
+      }
+      if (workerRef.current === worker) {
+        workerRef.current = null;
+      }
+    };
+  }, [scheduleFallbackTick]);
+
+  const createMasterGain = useCallback((ctx: AudioContext): GainNode => {
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(Math.max(0, volumeRef.current), ctx.currentTime);
+    masterGain.connect(ctx.destination);
+    return masterGain;
   }, []);
 
-  const start = useCallback(() => {
+  const performOutputSync = useCallback(
+    async (reason: OutputSyncReason): Promise<void> => {
+      if (!audioContextRef.current && reason !== 'before-start') {
+        return;
+      }
+
+      if (preferredOutputRef.current.id && preferredOutputRef.current.id !== 'default') {
+        await audioOutputManager.ensureLoaded();
+      }
+
+      const resolved = audioOutputManager.resolveOutputDevice(
+        preferredOutputRef.current.id,
+        preferredOutputRef.current.label
+      );
+
+      if (!audioContextRef.current) {
+        periodicWaveCacheRef.current.clear();
+        const nextCtx = await createContextWithSink(resolved.sinkId);
+        audioContextRef.current = nextCtx;
+        masterGainRef.current = createMasterGain(nextCtx);
+        appliedSinkIdRef.current = resolved.sinkId;
+        lastDeviceStatusRef.current = resolved.status;
+        return;
+      }
+
+      const ctx = audioContextRef.current;
+      const currentSinkId = getContextSinkId(ctx);
+      const reconnected =
+        reason === 'devicechange' &&
+        lastDeviceStatusRef.current === 'disconnected' &&
+        (resolved.status === 'connected' || resolved.status === 'rebound-by-label');
+      const needsSwitch =
+        currentSinkId !== resolved.sinkId ||
+        appliedSinkIdRef.current !== resolved.sinkId ||
+        reconnected;
+
+      lastDeviceStatusRef.current = resolved.status;
+
+      if (!needsSwitch) {
+        return;
+      }
+
+      // On non-reconnect manual switches, try setSinkId first before recycling.
+      if (!reconnected && 'setSinkId' in ctx) {
+        const switched = await setContextSinkId(ctx, resolved.sinkId);
+        if (switched) {
+          appliedSinkIdRef.current = resolved.sinkId;
+          return;
+        }
+      }
+
+      // Recycle AudioContext and ALWAYS clear periodicWaveCacheRef because
+      // PeriodicWave objects are bound to the AudioContext that created them.
+      clearPendingSuspend();
+      clearPendingTimeouts();
+      periodicWaveCacheRef.current.clear();
+
+      const oldCtx = audioContextRef.current;
+      masterGainRef.current = null;
+      audioContextRef.current = null;
+
+      const nextCtx = await createContextWithSink(resolved.sinkId);
+      audioContextRef.current = nextCtx;
+      masterGainRef.current = createMasterGain(nextCtx);
+      appliedSinkIdRef.current = resolved.sinkId;
+
+      if (oldCtx) {
+        void oldCtx.close().catch((error) => {
+          console.warn('Failed to close recycled metronome AudioContext:', error);
+        });
+      }
+
+      // Seamlessly keep ticking on the newly plugged device if playing.
+      if (isPlayingRef.current) {
+        if (nextCtx.state === 'suspended') {
+          await nextCtx.resume();
+        }
+        if (isPlayingRef.current && audioContextRef.current === nextCtx) {
+          nextNoteTimeRef.current = nextCtx.currentTime + 0.05;
+          runSchedulerTickRef.current();
+        }
+      }
+    },
+    [clearPendingSuspend, clearPendingTimeouts, createMasterGain]
+  );
+
+  const enqueueOutputSync = useCallback(
+    (reason: OutputSyncReason): Promise<void> => {
+      const next = outputSyncPromiseRef.current
+        .catch(() => undefined)
+        .then(() => performOutputSync(reason));
+      outputSyncPromiseRef.current = next;
+      return next;
+    },
+    [performOutputSync]
+  );
+
+  useEffect(() => {
+    preferredOutputRef.current = {
+      id: metronomeOutputDeviceId || 'default',
+      label:
+        !metronomeOutputDeviceId || metronomeOutputDeviceId === 'default'
+          ? ''
+          : (metronomeOutputDeviceLabel ?? '')
+    };
+
+    if (audioContextRef.current) {
+      void enqueueOutputSync('config-change');
+    }
+  }, [metronomeOutputDeviceId, metronomeOutputDeviceLabel, enqueueOutputSync]);
+
+  useEffect(() => {
+    return audioOutputManager.subscribe((_devices, fromDeviceChange) => {
+      if (!audioContextRef.current) return;
+      void enqueueOutputSync(fromDeviceChange ? 'devicechange' : 'config-change');
+    });
+  }, [enqueueOutputSync]);
+
+  const start = useCallback(async () => {
     if (isPlayingRef.current) return;
 
-    const ctx = ensureAudioGraph();
-    if (!ctx) return;
-
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
-    }
-
-    applyOutputDevice(ctx, metronomeOutputDeviceId);
-
-    if (masterGainRef.current) {
-      masterGainRef.current.gain.setTargetAtTime(
-        Math.max(0, volumeRef.current),
-        ctx.currentTime,
-        VOLUME_RAMP_TIME_CONSTANT
-      );
-    }
-
-    nextNoteTimeRef.current = ctx.currentTime + 0.05;
-    currentBeatRef.current = 0;
-    currentSubTickRef.current = 0;
+    const myToken = ++startTokenRef.current;
     isPlayingRef.current = true;
-    setIsPlaying(true);
+    clearPendingSuspend();
 
-    scheduler();
-  }, [ensureAudioGraph, applyOutputDevice, metronomeOutputDeviceId, scheduler]);
+    try {
+      await enqueueOutputSync('before-start');
+      if (startTokenRef.current !== myToken || !isPlayingRef.current) return;
+
+      const ctx = audioContextRef.current;
+      if (!ctx) {
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+        return;
+      }
+
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+        if (startTokenRef.current !== myToken || !isPlayingRef.current) return;
+      }
+
+      const activeCtx = audioContextRef.current;
+      if (!activeCtx) {
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+        return;
+      }
+
+      if (masterGainRef.current) {
+        masterGainRef.current.gain.setTargetAtTime(
+          Math.max(0, volumeRef.current),
+          activeCtx.currentTime,
+          VOLUME_RAMP_TIME_CONSTANT
+        );
+      }
+
+      nextNoteTimeRef.current = activeCtx.currentTime + 0.05;
+      currentBeatRef.current = 0;
+      currentSubTickRef.current = 0;
+      setIsPlaying(true);
+
+      runSchedulerTick();
+      startSchedulerLoop();
+    } catch (error) {
+      console.error('Failed to start metronome:', error);
+      if (startTokenRef.current === myToken) {
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+        stopSchedulerLoop();
+      }
+    }
+  }, [
+    clearPendingSuspend,
+    enqueueOutputSync,
+    runSchedulerTick,
+    startSchedulerLoop,
+    stopSchedulerLoop
+  ]);
 
   const stop = useCallback(() => {
+    startTokenRef.current += 1;
     isPlayingRef.current = false;
     setIsPlaying(false);
-    if (timerIDRef.current !== null) {
-      clearTimeout(timerIDRef.current);
-      timerIDRef.current = null;
-    }
+    stopSchedulerLoop();
     clearPendingTimeouts();
-  }, [clearPendingTimeouts]);
+    clearPendingSuspend();
+
+    const ctx = audioContextRef.current;
+    if (ctx && ctx.state === 'running') {
+      // Allow the final scheduled click to decay naturally before suspending.
+      suspendTimerRef.current = setTimeout(() => {
+        suspendTimerRef.current = null;
+        if (isPlayingRef.current || audioContextRef.current !== ctx) return;
+        if (ctx.state === 'running') {
+          void ctx.suspend().catch((error) => {
+            console.warn('Failed to suspend idle metronome AudioContext:', error);
+          });
+        }
+      }, STOP_SUSPEND_DELAY_MS);
+    }
+  }, [stopSchedulerLoop, clearPendingTimeouts, clearPendingSuspend]);
 
   useEffect(() => {
     const waveCache = periodicWaveCacheRef.current;
 
     return () => {
+      startTokenRef.current += 1;
       isPlayingRef.current = false;
-      if (timerIDRef.current !== null) {
-        clearTimeout(timerIDRef.current);
-        timerIDRef.current = null;
-      }
+      stopSchedulerLoop();
+      clearPendingSuspend();
       clearPendingTimeouts();
       waveCache.clear();
       masterGainRef.current = null;
@@ -371,13 +617,13 @@ export const useMetronome = (
         audioContextRef.current = null;
       }
     };
-  }, [clearPendingTimeouts]);
+  }, [stopSchedulerLoop, clearPendingSuspend, clearPendingTimeouts]);
 
   const toggle = useCallback(() => {
     if (isPlayingRef.current) {
       stop();
     } else {
-      start();
+      void start();
     }
   }, [start, stop]);
 

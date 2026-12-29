@@ -56,6 +56,7 @@ export interface RemoteTrack {
 export interface RemoteState {
   tracks: RemoteTrack[];
   playingTrackId: string | null;
+  loadingTrackIds?: string[];
   availableTonalKeys: TonalPadKey[];
 
   fadingOutTrackId: string | null;

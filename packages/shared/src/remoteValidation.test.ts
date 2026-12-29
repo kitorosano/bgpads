@@ -623,6 +623,77 @@ describe('isRemoteState', () => {
     });
   });
 
+  describe('loadingTrackIds', () => {
+    it('should accept a non-empty array of valid track IDs', () => {
+      expect(
+        isRemoteState({
+          ...validState,
+          loadingTrackIds: ['track-1']
+        })
+      ).toBe(true);
+
+      expect(
+        isRemoteState({
+          ...validState,
+          loadingTrackIds: ['track-1', 'track-2']
+        })
+      ).toBe(true);
+    });
+
+    it('should accept an empty array', () => {
+      expect(
+        isRemoteState({
+          ...validState,
+          loadingTrackIds: []
+        })
+      ).toBe(true);
+    });
+
+    it('should accept omitted or undefined loadingTrackIds', () => {
+      const omitted = { ...validState };
+      delete omitted.loadingTrackIds;
+      expect(isRemoteState(omitted)).toBe(true);
+
+      expect(
+        isRemoteState({
+          ...validState,
+          loadingTrackIds: undefined
+        })
+      ).toBe(true);
+    });
+
+    it.each(['track-1', { id: 'track-1' }, 123, null, true])(
+      'should reject non-array loadingTrackIds: %j',
+      (loadingTrackIds) => {
+        expect(
+          isRemoteState({
+            ...validState,
+            loadingTrackIds
+          })
+        ).toBe(false);
+      }
+    );
+
+    it.each([
+      [[123]],
+      [[null]],
+      [[undefined]],
+      [['']],
+      [['   ']],
+      [['track-1', '']],
+      [['track-1', '   ']],
+      [['track-1', 42]],
+      [['track-1', null]]
+    ])('should reject loadingTrackIds containing invalid items: %j', (loadingTrackIds) => {
+      expect(
+        isRemoteState({
+          ...validState,
+          loadingTrackIds
+        })
+      ).toBe(false);
+    });
+  });
+
   describe('playback and metronome', () => {
     it.each([
       { playingTrackId: 123 },

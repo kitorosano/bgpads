@@ -21,10 +21,28 @@ const api = {
     ipcRenderer.invoke('save-tracks-file', content),
   loadTracksFile: (): Promise<Electron.IpcRendererEvent> => ipcRenderer.invoke('load-tracks-file'),
 
+  checkFilesExist: (paths: string[]): Promise<Record<string, boolean>> =>
+    ipcRenderer.invoke('check-files-exist', paths),
+  selectReplacementAudioFile: (defaultPath?: string): Promise<string | null> =>
+    ipcRenderer.invoke('select-replacement-audio-file', defaultPath),
+  searchMissingFilesInDirectory: (
+    entries: Array<{ trackId: string; originalPath: string }>
+  ): Promise<{ directory: string; matches: Record<string, string> } | null> =>
+    ipcRenderer.invoke('search-missing-files-in-directory', entries),
+
   selectTonalPadBank: (): Promise<TonalPadBankValidation | null> =>
     ipcRenderer.invoke('select-tonal-pad-bank'),
   validateTonalPadBank: (path: string): Promise<TonalPadBankValidation> =>
     ipcRenderer.invoke('validate-tonal-pad-bank', path),
+  watchTonalPadBank: (path: string): Promise<void> =>
+    ipcRenderer.invoke('watch-tonal-pad-bank', path),
+  unwatchTonalPadBank: (): Promise<void> => ipcRenderer.invoke('unwatch-tonal-pad-bank'),
+  onTonalPadBankChanged: (callback: (validation: TonalPadBankValidation) => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent, validation: TonalPadBankValidation) =>
+      callback(validation);
+    ipcRenderer.on('tonal-pad-bank-changed', subscription);
+    return () => ipcRenderer.removeListener('tonal-pad-bank-changed', subscription);
+  },
   resolveTonalPadPath: (directoryPath: string, key: string): Promise<string> =>
     ipcRenderer.invoke('resolve-tonal-pad-path', directoryPath, key),
 

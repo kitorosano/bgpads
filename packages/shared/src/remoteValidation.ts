@@ -38,6 +38,8 @@ export const isRemoteState = (state: unknown): state is RemoteState => {
     Array.isArray(state.tracks) &&
     state.tracks.every(isValidTrack) &&
     (state.playingTrackId === null || typeof state.playingTrackId === 'string') &&
+    (state.loadingTrackIds === undefined ||
+      (Array.isArray(state.loadingTrackIds) && state.loadingTrackIds.every(isValidText))) &&
     Array.isArray(state.availableTonalKeys) &&
     state.availableTonalKeys.every(isValidTonalKey) &&
     (state.fadingOutTrackId === null || typeof state.fadingOutTrackId === 'string') &&

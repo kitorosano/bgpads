@@ -1,17 +1,14 @@
 import { AudioTrack } from '@renderer/types';
 import { useEffect } from 'react';
-import { useAppConfig } from './useAppConfig';
 
 interface Props {
   tracks: AudioTrack[];
-  setTracks: React.Dispatch<React.SetStateAction<AudioTrack[]>>;
+  onImportTracks: (rawTracks: unknown[]) => Promise<void>;
   onAddFiles: () => Promise<void>;
   onClearTracks: () => void;
 }
 
-export const useTracksMenu = ({ tracks, setTracks, onAddFiles, onClearTracks }: Props) => {
-  const { autoAssignPositionBasedShortcuts } = useAppConfig();
-
+export const useTracksMenu = ({ tracks, onImportTracks, onAddFiles, onClearTracks }: Props) => {
   useEffect(() => {
     const removeAddAudioListener = window.api.onMenuAddAudio(() => onAddFiles());
 
@@ -30,12 +27,8 @@ export const useTracksMenu = ({ tracks, setTracks, onAddFiles, onClearTracks }: 
       try {
         const importedTracks = await window.api.loadTracksFile();
 
-        if (importedTracks && Array.isArray(importedTracks)) {
-          const tracks = importedTracks as AudioTrack[];
-
-          if (tracks.length > 0) {
-            setTracks(tracks);
-          }
+        if (importedTracks && Array.isArray(importedTracks) && importedTracks.length > 0) {
+          await onImportTracks(importedTracks);
         }
       } catch (error) {
         console.error('Error importing tracks:', error);
@@ -48,5 +41,5 @@ export const useTracksMenu = ({ tracks, setTracks, onAddFiles, onClearTracks }: 
       removeExportListener();
       removeImportListener();
     };
-  }, [tracks, setTracks, onAddFiles, onClearTracks, autoAssignPositionBasedShortcuts]);
+  }, [tracks, onImportTracks, onAddFiles, onClearTracks]);
 };

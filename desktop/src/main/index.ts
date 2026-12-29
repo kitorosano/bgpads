@@ -11,18 +11,29 @@ import {
   screen,
   shell
 } from 'electron';
-import { readFileSync, writeFileSync } from 'fs';
+import { promises as fsPromises } from 'fs';
 import { join } from 'path';
 import icon from '../../resources/icon.png?asset';
 import { DEFAULT_LANGUAGE, MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '../constants';
 import { translations } from '../i18n';
 import type { Language } from '../types';
 import { setupAutoUpdater } from './autoUpdater';
+import {
+  checkFilesExist,
+  searchMissingFilesInDirectory,
+  selectReplacementAudioFile,
+  type MissingFileSearchEntry
+} from './fileRelocation';
 import { readConfig, setupPersistence, writeConfig } from './persistence';
 import { createRemoteCommandBridge } from './remoteCommandBridge';
 import { getRemoteConnectionOptions } from './remoteConnection';
 import { createRemoteControlServer } from './remoteControlServer';
-import { resolveTonalPadPath, validateTonalPadBank } from './tonalPadBank';
+import {
+  resolveTonalPadPath,
+  stopWatchingTonalPadBank,
+  validateTonalPadBank,
+  watchTonalPadBank
+} from './tonalPadBank';
 
 const REMOTE_PIN_PATTERN = /^\d{4,6}$/;
 
@@ -257,6 +268,7 @@ function createWindow(): void {
   mainWindow.on('unmaximize', saveWindowState);
 
   mainWindow.on('closed', () => {
+    stopWatchingTonalPadBank();
     remoteCommandBridge.rejectAll('RENDERER_UNAVAILABLE', 'Desktop window was closed');
     mainWindow = null;
   });
@@ -410,7 +422,7 @@ app.whenReady().then(() => {
     if (canceled || !filePath) return false;
 
     try {
-      writeFileSync(filePath, content, 'utf-8');
+      await fsPromises.writeFile(filePath, content, 'utf-8');
       return true;
     } catch (e) {
       console.error('Failed to save file:', e);
@@ -428,7 +440,7 @@ app.whenReady().then(() => {
     if (canceled || filePaths.length === 0) return null;
 
     try {
-      const content = readFileSync(filePaths[0], 'utf-8');
+      const content = await fsPromises.readFile(filePaths[0], 'utf-8');
       return JSON.parse(content);
     } catch (e) {
       console.error('Failed to load file:', e);
@@ -445,15 +457,72 @@ app.whenReady().then(() => {
 
     if (canceled || filePaths.length === 0) return null;
 
-    return validateTonalPadBank(filePaths[0]);
+    return await validateTonalPadBank(filePaths[0]);
   });
 
-  ipcMain.handle('validate-tonal-pad-bank', (_event, directoryPath: string) => {
-    return validateTonalPadBank(directoryPath);
+  ipcMain.handle('validate-tonal-pad-bank', async (_event, directoryPath: string) => {
+    return await validateTonalPadBank(directoryPath);
+  });
+
+  ipcMain.handle('watch-tonal-pad-bank', (_event, directoryPath: string) => {
+    watchTonalPadBank(directoryPath, (validation) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.send('tonal-pad-bank-changed', validation);
+    });
+  });
+
+  ipcMain.handle('unwatch-tonal-pad-bank', () => {
+    stopWatchingTonalPadBank();
   });
 
   ipcMain.handle('resolve-tonal-pad-path', (_event, directoryPath: string, key: string) => {
     return resolveTonalPadPath(directoryPath, key);
+  });
+
+  ipcMain.handle('check-files-exist', async (_event, paths: unknown) => {
+    if (!Array.isArray(paths)) {
+      return {};
+    }
+
+    const validPaths = paths.filter(
+      (p): p is string => typeof p === 'string' && p.trim().length > 0
+    );
+    return await checkFilesExist(validPaths);
+  });
+
+  ipcMain.handle('select-replacement-audio-file', async (_event, defaultPath: unknown) => {
+    const safeDefaultPath =
+      typeof defaultPath === 'string' && defaultPath.trim().length > 0 ? defaultPath : undefined;
+    return await selectReplacementAudioFile(mainWindow, safeDefaultPath);
+  });
+
+  ipcMain.handle('search-missing-files-in-directory', async (_event, entries: unknown) => {
+    if (!Array.isArray(entries)) {
+      return null;
+    }
+
+    const validEntries: MissingFileSearchEntry[] = [];
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const candidate = entry as Record<string, unknown>;
+      if (
+        typeof candidate.trackId === 'string' &&
+        candidate.trackId.length > 0 &&
+        typeof candidate.originalPath === 'string' &&
+        candidate.originalPath.trim().length > 0
+      ) {
+        validEntries.push({
+          trackId: candidate.trackId,
+          originalPath: candidate.originalPath
+        });
+      }
+    }
+
+    if (validEntries.length === 0) {
+      return null;
+    }
+
+    return await searchMissingFilesInDirectory(mainWindow, validEntries);
   });
 
   ipcMain.handle('get-remote-connection-options', () => {
@@ -470,6 +539,7 @@ app.whenReady().then(() => {
   });
 
   app.on('before-quit', () => {
+    stopWatchingTonalPadBank();
     remoteCommandBridge.rejectAll('SERVER_CLOSING', 'Desktop application is shutting down');
     remoteControlServer.close();
   });

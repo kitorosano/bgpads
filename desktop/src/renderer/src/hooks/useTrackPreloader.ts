@@ -18,6 +18,7 @@ interface Props {
   release: (audioKey: string) => boolean;
   releaseUnreferenced: (audioKey: string) => boolean;
   tonalPadBankPath?: string;
+  missingTrackIds?: Set<string>;
 }
 
 interface RetainedTrack {
@@ -31,11 +32,13 @@ export const useTrackPreloader = ({
   retain,
   release,
   releaseUnreferenced,
-  tonalPadBankPath
+  tonalPadBankPath,
+  missingTrackIds
 }: Props) => {
   const currentStateRef = useRef({
     tracks,
-    tonalPadBankPath
+    tonalPadBankPath,
+    missingTrackIds
   });
   const retainedTracksRef = useRef(new Map<string, RetainedTrack>());
   const loadingTracksRef = useRef(new Map<string, string>());
@@ -47,16 +50,19 @@ export const useTrackPreloader = ({
   useEffect(() => {
     currentStateRef.current = {
       tracks,
-      tonalPadBankPath
+      tonalPadBankPath,
+      missingTrackIds
     };
-  }, [tracks, tonalPadBankPath]);
+  }, [tracks, tonalPadBankPath, missingTrackIds]);
 
   useEffect(() => {
     const currentTracks = new Map(
-      tracks.map((track) => [track.id, getTrackSourceKey(track, tonalPadBankPath)])
+      tracks
+        .filter((track) => !missingTrackIds?.has(track.id))
+        .map((track) => [track.id, getTrackSourceKey(track, tonalPadBankPath)])
     );
 
-    // Release tracks that were removed or whose source changed.
+    // Release tracks that were removed, became missing, or whose source changed.
     for (const [trackId, retained] of retainedTracksRef.current) {
       const currentSourceKey = currentTracks.get(trackId);
 
@@ -66,8 +72,10 @@ export const useTrackPreloader = ({
       retainedTracksRef.current.delete(trackId);
     }
 
-    // Preload tracks that are new or whose source changed.
+    // Preload tracks that are new or whose source changed (skipping missing files).
     for (const track of tracks) {
+      if (missingTrackIds?.has(track.id)) continue;
+
       const sourceKey = getTrackSourceKey(track, tonalPadBankPath);
       const retained = retainedTracksRef.current.get(track.id);
 
@@ -82,8 +90,16 @@ export const useTrackPreloader = ({
             loadingTracksRef.current.delete(track.id);
           }
 
-          const { tracks: currentTracks, tonalPadBankPath: currentTonalPadBankPath } =
-            currentStateRef.current;
+          const {
+            tracks: currentTracks,
+            tonalPadBankPath: currentTonalPadBankPath,
+            missingTrackIds: currentMissingTrackIds
+          } = currentStateRef.current;
+
+          if (currentMissingTrackIds?.has(track.id)) {
+            releaseUnreferenced(audioKey);
+            return;
+          }
 
           const currentTrack = currentTracks.find((candidate) => candidate.id === track.id);
 
@@ -111,7 +127,7 @@ export const useTrackPreloader = ({
           console.error(`Failed to preload track "${track.name}":`, error);
         });
     }
-  }, [tracks, preload, retain, release, releaseUnreferenced, tonalPadBankPath]);
+  }, [tracks, preload, retain, release, releaseUnreferenced, tonalPadBankPath, missingTrackIds]);
 
   useEffect(() => {
     lifecycleRef.current = {
@@ -133,7 +149,8 @@ export const useTrackPreloader = ({
 
       currentStateRef.current = {
         tracks: [],
-        tonalPadBankPath: undefined
+        tonalPadBankPath: undefined,
+        missingTrackIds: undefined
       };
     };
   }, []);
