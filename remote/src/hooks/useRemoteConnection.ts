@@ -1,7 +1,11 @@
 import {
+  parseRemoteAuthChallenge,
+  parseRemoteAuthResult,
   parseRemoteCommandResponse,
   parseRemoteState,
   REMOTE_CONTROL_PORT,
+  REMOTE_DISCONNECT_BY_HOST_CODE,
+  serializeRemoteAuthRequest,
   serializeRemoteCommandRequest,
   type RemoteCommand,
   type RemoteCommandRequest,
@@ -12,19 +16,50 @@ import {
   COMMAND_TIMEOUT_MS,
   CONNECTION_TIMEOUT_MS,
   LAST_HOST_STORAGE_KEY,
+  PIN_SESSION_STORAGE_PREFIX,
   RECONNECT_BACKOFF_MULTIPLIER,
   RECONNECT_INITIAL_DELAY_MS,
   RECONNECT_MAX_DELAY_MS
 } from '../constants';
 import type { ConnectionStatus, RemoteCommandResult, SendRemoteCommand } from '../types';
+import { getCommandErrorMessage } from '../utils/commandErrors';
 import { createRequestId } from '../utils/requestId';
+import { useI18n } from './useI18n';
 
 interface PendingCommand {
   timeoutId: number;
   resolve: (result: RemoteCommandResult) => void;
 }
 
+const getPinStorageKey = (host: string): string => `${PIN_SESSION_STORAGE_PREFIX}${host}`;
+
+const readSessionPin = (host: string): string | null => {
+  try {
+    return sessionStorage.getItem(getPinStorageKey(host));
+  } catch {
+    return null;
+  }
+};
+
+const writeSessionPin = (host: string, pin: string): void => {
+  try {
+    sessionStorage.setItem(getPinStorageKey(host), pin);
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts.
+  }
+};
+
+const clearSessionPin = (host: string): void => {
+  try {
+    sessionStorage.removeItem(getPinStorageKey(host));
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts.
+  }
+};
+
 export const useRemoteConnection = () => {
+  const { t } = useI18n();
+
   const socketRef = useRef<WebSocket | null>(null);
   const pendingCommandsRef = useRef<Map<string, PendingCommand>>(new Map());
 
@@ -32,12 +67,25 @@ export const useRemoteConnection = () => {
   const reconnectTimerRef = useRef<number | null>(null);
   const connectionTimeoutRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef(0);
+  const pendingPinRef = useRef<string | null>(null);
+  const autoSubmitFailedHostRef = useRef<string | null>(null);
 
   const [status, setStatus] = useState<ConnectionStatus>('disconnected');
   const [remoteState, setRemoteState] = useState<RemoteState | null>(null);
   const [lastHost, setLastHost] = useState<string>(() => {
     return localStorage.getItem(LAST_HOST_STORAGE_KEY) ?? '';
   });
+  const [authRequired, setAuthRequired] = useState(false);
+  const [authPending, setAuthPending] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [disconnectedByHost, setDisconnectedByHost] = useState(false);
+
+  const resetAuthState = useCallback(() => {
+    pendingPinRef.current = null;
+    setAuthRequired(false);
+    setAuthPending(false);
+    setAuthError(null);
+  }, []);
 
   const getReconnectDelay = useCallback((): number => {
     const attempt = reconnectAttemptRef.current;
@@ -133,6 +181,7 @@ export const useRemoteConnection = () => {
 
         localStorage.setItem(LAST_HOST_STORAGE_KEY, host);
         setLastHost(host);
+        setDisconnectedByHost(false);
         setStatus('connected');
       };
 
@@ -141,6 +190,62 @@ export const useRemoteConnection = () => {
 
         if (typeof event.data !== 'string') {
           console.warn('[Remote] Unexpected message format');
+          return;
+        }
+
+        const authChallenge = parseRemoteAuthChallenge(event.data);
+        if (authChallenge) {
+          setAuthRequired(true);
+          setRemoteState(null);
+          setAuthPending(false);
+          setAuthError(null);
+          pendingPinRef.current = null;
+          settleAllPendingCommands('UNAUTHORIZED', 'PIN authentication required.');
+
+          const currentHost = hostRef.current;
+          if (currentHost && autoSubmitFailedHostRef.current !== currentHost) {
+            const cachedPin = readSessionPin(currentHost);
+            if (cachedPin && socket.readyState === WebSocket.OPEN) {
+              pendingPinRef.current = cachedPin;
+              setAuthPending(true);
+              try {
+                socket.send(
+                  serializeRemoteAuthRequest({
+                    type: 'auth.pin',
+                    pin: cachedPin
+                  })
+                );
+              } catch {
+                pendingPinRef.current = null;
+                setAuthPending(false);
+              }
+            }
+          }
+          return;
+        }
+
+        const authResult = parseRemoteAuthResult(event.data);
+        if (authResult) {
+          const currentHost = hostRef.current;
+
+          if (authResult.success) {
+            if (currentHost && pendingPinRef.current) {
+              writeSessionPin(currentHost, pendingPinRef.current);
+            }
+            autoSubmitFailedHostRef.current = null;
+            pendingPinRef.current = null;
+            setAuthRequired(false);
+            setAuthPending(false);
+            setAuthError(null);
+          } else {
+            if (currentHost) {
+              clearSessionPin(currentHost);
+              autoSubmitFailedHostRef.current = currentHost;
+            }
+            pendingPinRef.current = null;
+            setAuthPending(false);
+            setAuthError(getCommandErrorMessage(authResult.error, t));
+          }
           return;
         }
 
@@ -171,6 +276,9 @@ export const useRemoteConnection = () => {
           return;
         }
 
+        setAuthRequired(false);
+        setAuthPending(false);
+        setAuthError(null);
         setRemoteState(state);
       };
 
@@ -181,12 +289,30 @@ export const useRemoteConnection = () => {
         // onclose handles reconnection.
       };
 
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         if (socketRef.current !== socket) return;
 
         clearConnectionTimeout();
         socketRef.current = null;
+
+        if (event.code === REMOTE_DISCONNECT_BY_HOST_CODE) {
+          clearReconnectTimer();
+          hostRef.current = null;
+          reconnectAttemptRef.current = 0;
+          settleAllPendingCommands('DISCONNECTED_BY_HOST', 'Disconnected by BGPads Desktop.');
+          resetAuthState();
+          setRemoteState(null);
+          setDisconnectedByHost(true);
+          setStatus('disconnected');
+          return;
+        }
+
         settleAllPendingCommands('CONNECTION_CLOSED', 'Connection to desktop was closed.');
+
+        if (pendingPinRef.current !== null) {
+          pendingPinRef.current = null;
+          setAuthPending(false);
+        }
 
         setStatus('reconnecting');
 
@@ -206,7 +332,14 @@ export const useRemoteConnection = () => {
         }, delay);
       };
     },
-    [clearReconnectTimer, clearConnectionTimeout, getReconnectDelay, settleAllPendingCommands]
+    [
+      clearReconnectTimer,
+      clearConnectionTimeout,
+      getReconnectDelay,
+      resetAuthState,
+      settleAllPendingCommands,
+      t
+    ]
   );
 
   useEffect(() => {
@@ -233,13 +366,16 @@ export const useRemoteConnection = () => {
       closeCurrentSocket('CONNECTION_CLOSED', 'Reconnecting to another host.');
 
       reconnectAttemptRef.current = 0;
+      autoSubmitFailedHostRef.current = null;
 
       hostRef.current = normalizedHost;
 
+      resetAuthState();
+      setDisconnectedByHost(false);
       setRemoteState(null);
       openConnection(normalizedHost);
     },
-    [clearReconnectTimer, closeCurrentSocket, openConnection]
+    [clearReconnectTimer, closeCurrentSocket, openConnection, resetAuthState]
   );
 
   const disconnect = useCallback(() => {
@@ -254,11 +390,45 @@ export const useRemoteConnection = () => {
 
     // Reiniciamos el contador de intentos de reconexión.
     reconnectAttemptRef.current = 0;
+    autoSubmitFailedHostRef.current = null;
 
     // Actualizamos inmediatamente el estado de la interfaz.
+    resetAuthState();
+    setDisconnectedByHost(false);
     setRemoteState(null);
     setStatus('disconnected');
-  }, [clearReconnectTimer, closeCurrentSocket]);
+  }, [clearReconnectTimer, closeCurrentSocket, resetAuthState]);
+
+  const submitPin = useCallback(
+    (pin: string) => {
+      const normalizedPin = pin.trim();
+      if (!normalizedPin) return;
+
+      const socket = socketRef.current;
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        setAuthError(t('errorDisconnected'));
+        return;
+      }
+
+      pendingPinRef.current = normalizedPin;
+      setAuthPending(true);
+      setAuthError(null);
+
+      try {
+        socket.send(
+          serializeRemoteAuthRequest({
+            type: 'auth.pin',
+            pin: normalizedPin
+          })
+        );
+      } catch {
+        pendingPinRef.current = null;
+        setAuthPending(false);
+        setAuthError(t('errorSendFailed'));
+      }
+    },
+    [t]
+  );
 
   const sendCommand: SendRemoteCommand = useCallback((command: RemoteCommand) => {
     const socket = socketRef.current;
@@ -331,8 +501,13 @@ export const useRemoteConnection = () => {
     status,
     remoteState,
     lastHost,
+    authRequired,
+    authPending,
+    authError,
+    disconnectedByHost,
     connect,
     disconnect,
+    submitPin,
     sendCommand
   };
 };

@@ -1,4 +1,6 @@
 export const LAST_HOST_STORAGE_KEY = 'bgpads.remote.lastHost';
+export const PIN_SESSION_STORAGE_PREFIX = 'bgpads.remote.pin:';
+export const AUTH_PIN_MAX_LENGTH = 6;
 
 export const RECONNECT_INITIAL_DELAY_MS = 1000;
 export const RECONNECT_MAX_DELAY_MS = 30000;

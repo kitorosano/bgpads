@@ -10,6 +10,16 @@ const es = {
   disconnecting: 'Desconectando...',
   connectionStatus: 'Estado de la conexión',
 
+  pinRequiredTitle: 'PIN requerido',
+  pinRequiredDescription:
+    'Ingresá el PIN de seguridad de BGPads Desktop para desbloquear el control remoto.',
+  pinInputLabel: 'PIN de seguridad',
+  pinPlaceholder: '••••',
+  unlock: 'Desbloquear',
+  unlocking: 'Verificando...',
+  disconnectedByHostNotice:
+    'Esta sesión fue desconectada desde BGPads Desktop. Tocá Conectar para volver a vincularte.',
+
   startMetronome: 'Iniciar metrónomo',
   stopMetronome: 'Detener metrónomo',
   openMetronomeControls: 'Abrir controles de metrónomo y volumen',
@@ -103,6 +113,10 @@ const es = {
   errorInvalidSubdivision: 'La subdivisión seleccionada no es válida.',
   errorInvalidPulseMode: 'El modo de pulso seleccionado no es válido.',
   errorInvalidVolume: 'El volumen ingresado está fuera del rango permitido.',
+  errorUnauthorized: 'Se requiere autenticación con PIN para ejecutar esta acción.',
+  errorInvalidPin: 'PIN incorrecto. Revisalo e intentá de nuevo.',
+  errorTooManyAttempts: 'Demasiados intentos fallidos. Esperá 15 segundos e intentá de nuevo.',
+  errorDisconnectedByHost: 'Desconectado por BGPads Desktop.',
   errorCommandFailed: 'No se pudo completar la acción en BGPads Desktop.',
   errorUnknown: 'Ocurrió un error inesperado al comunicarse con BGPads Desktop.'
 } as const;
@@ -120,6 +134,16 @@ const en: Record<TranslationKey, string> = {
   disconnect: 'Disconnect',
   disconnecting: 'Disconnecting...',
   connectionStatus: 'Connection status',
+
+  pinRequiredTitle: 'PIN required',
+  pinRequiredDescription:
+    'Enter the security PIN from BGPads Desktop to unlock remote control.',
+  pinInputLabel: 'Security PIN',
+  pinPlaceholder: '••••',
+  unlock: 'Unlock',
+  unlocking: 'Verifying...',
+  disconnectedByHostNotice:
+    'This session was disconnected from BGPads Desktop. Tap Connect to reconnect.',
 
   startMetronome: 'Start metronome',
   stopMetronome: 'Stop metronome',
@@ -213,6 +237,10 @@ const en: Record<TranslationKey, string> = {
   errorInvalidSubdivision: 'The selected subdivision is invalid.',
   errorInvalidPulseMode: 'The selected pulse mode is invalid.',
   errorInvalidVolume: 'The requested volume is out of the allowed range.',
+  errorUnauthorized: 'PIN authentication is required to perform this action.',
+  errorInvalidPin: 'Invalid PIN. Check it and try again.',
+  errorTooManyAttempts: 'Too many failed attempts. Wait 15 seconds and try again.',
+  errorDisconnectedByHost: 'Disconnected by BGPads Desktop.',
   errorCommandFailed: 'Could not complete the action on BGPads Desktop.',
   errorUnknown: 'An unexpected error occurred while communicating with BGPads Desktop.'
 };

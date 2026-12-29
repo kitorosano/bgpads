@@ -16,8 +16,20 @@ import type { RemoteCommandResult } from './types';
 
 function App() {
   const { t } = useI18n();
-  const { status, remoteState, lastHost, connect, disconnect, sendCommand } = useRemoteConnection();
-  useScreenWakeLock(status === 'connected');
+  const {
+    status,
+    remoteState,
+    lastHost,
+    authRequired,
+    authPending,
+    authError,
+    disconnectedByHost,
+    connect,
+    disconnect,
+    submitPin,
+    sendCommand
+  } = useRemoteConnection();
+  useScreenWakeLock(status === 'connected' && !authRequired && remoteState !== null);
 
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
@@ -55,13 +67,18 @@ function App() {
     };
   }, []);
 
-  if (!remoteState) {
+  if (!remoteState || authRequired) {
     return (
       <ConnectionScreen
         status={status}
         lastHost={lastHost}
+        authRequired={authRequired}
+        authPending={authPending}
+        authError={authError}
+        disconnectedByHost={disconnectedByHost}
         connect={connect}
         disconnect={disconnect}
+        submitPin={submitPin}
       />
     );
   }

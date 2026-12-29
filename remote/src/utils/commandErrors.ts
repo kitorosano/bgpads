@@ -25,6 +25,10 @@ const ERROR_CODE_TO_TRANSLATION: Record<string, TranslationKey> = {
   INVALID_SUBDIVISION: 'errorInvalidSubdivision',
   INVALID_PULSE_MODE: 'errorInvalidPulseMode',
   INVALID_VOLUME: 'errorInvalidVolume',
+  UNAUTHORIZED: 'errorUnauthorized',
+  INVALID_PIN: 'errorInvalidPin',
+  TOO_MANY_ATTEMPTS: 'errorTooManyAttempts',
+  DISCONNECTED_BY_HOST: 'errorDisconnectedByHost',
   COMMAND_FAILED: 'errorCommandFailed'
 };
 
