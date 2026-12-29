@@ -75,7 +75,11 @@ export const createRelayServer = (config: RelayConfig): RelayServerInstance => {
   const desktopManager = new DesktopManager();
   const mobileManager = new MobileManager();
   const sessionManager = new SessionManager();
-  const pairingManager = new PairingManager(config.pairingCodeTtlMs, config.pairingMaxAttempts);
+  const pairingManager = new PairingManager(
+    config.pairingCodeTtlMs,
+    config.pairingMaxAttempts,
+    config.pairingGlobalMaxAttempts
+  );
 
   const messageLimiter = new TokenBucketRateLimiter(
     config.maxMessagesPerSec,
