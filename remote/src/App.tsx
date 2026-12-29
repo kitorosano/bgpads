@@ -209,6 +209,7 @@ function App() {
         isEditMode={isEditMode}
         disabled={status !== 'connected'}
         tracks={remoteState.tracks}
+        loadingTrackIds={remoteState.loadingTrackIds ?? []}
         playingTrackId={remoteState.playingTrackId}
         fadingOutTrackId={remoteState.fadingOutTrackId}
         fadeOutDuration={remoteState.fadeOutDuration}

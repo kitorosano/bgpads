@@ -89,6 +89,7 @@ const es = {
 
   playing: 'Reproduciendo',
   fading: 'Fundiendo',
+  preloading: 'Precargando...',
 
   statusDisconnected: 'Desconectado',
   statusConnecting: 'Conectando',
@@ -251,6 +252,7 @@ const en: Record<TranslationKey, string> = {
 
   playing: 'Playing',
   fading: 'Fading',
+  preloading: 'Preloading...',
 
   statusDisconnected: 'Disconnected',
   statusConnecting: 'Connecting',
