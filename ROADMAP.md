@@ -18,7 +18,7 @@ Registro vivo y numerado de etapas implementadas, planificadas y futuras del mon
 | 5 | Higiene técnica y estabilización | `v3.0.0` | ✅ Completada | P2 · Media |
 | 6 | Expansión, seguridad LAN, PWA y distribución | `v3.0.0` | ✅ Completada | P3 · Baja |
 | 7 | Estabilización, portabilidad y audio hot-plug | `v3.1.0` | ✅ Completada | P1 · Alta |
-| 8 | Control Remoto vía Internet (WSS Relay) | `v4.0.0 – v4.1.0` | 🟠 En progreso | P1 · Alta |
+| 8 | Control Remoto vía Internet (WSS Relay) | `v4.0.0 – v4.1.3` | ✅ Completada | P1 · Alta |
 | 9 | Servidor Relay propio y opciones avanzadas | `v4.x+` | 🟡 Planificada | P3 · Baja |
 | 10 | Guía e información de Control Remoto | `v4.x+` | 🟡 Planificada | P3 · Baja |
 
@@ -192,7 +192,7 @@ Registro vivo y numerado de etapas implementadas, planificadas y futuras del mon
 
 ## Etapa 8 — Control Remoto vía Internet (WSS Relay)
 
-> **Estado:** 🟠 En progreso (`8.0–8.7` completadas; falta validación E2E `8.8`) · **Versión objetivo:** `v4.0.0` · **Prioridad:** P1 · Alta
+> **Estado:** ✅ Completada (`v4.0.0 – v4.1.3`, E2E verificado en iOS, Android y Windows vía Wi-Fi local, Internet WSS Relay y Tailscale) · **Versión:** `v4.0.0 – v4.1.3` · **Prioridad:** P1 · Alta
 > Incorpora control remoto entre redes distintas mediante un WebSocket Secure Relay (WSS) alojado en VPS propio. Complementa el control local existente sin reemplazarlo ni hacerlo dependiente de Internet.
 
 **Principio rector:** el VPS actúa exclusivamente como intermediario de mensajería. No ejecuta lógica musical, no administra el estado interno de los pads y nunca es obligatorio para usar BGPads en red local.
@@ -364,8 +364,8 @@ relay/
 
 #### 8.6 Integración de modos (Local vs Relay)
 - [x] Incorporar selección entre modo local y modo Relay en `remote/src/components/ConnectionScreen.tsx`, respetando el contexto (HTTP local vs HTTPS Vercel para evitar errores de mixed content).
-- [ ] Confirmar convivencia de clientes locales y remotos simultáneos sobre Desktop compartiendo exactamente la misma lógica musical (prueba E2E pendiente).
-- [ ] Confirmar funcionamiento 100% offline del modo local con el Relay apagado o sin Internet (prueba E2E pendiente).
+- [x] Confirmar convivencia de clientes locales y remotos simultáneos sobre Desktop compartiendo exactamente la misma lógica musical (E2E verificado en iOS, Android y Windows).
+- [x] Confirmar funcionamiento 100% offline del modo local con el Relay apagado o sin Internet (E2E verificado).
 
 #### 8.7 Despliegue en VPS (Docker + Traefik)
 - [x] Crear `relay/Dockerfile` (build multi-stage, usuario no-root, healthcheck).
@@ -374,30 +374,31 @@ relay/
 - [x] Desplegar en el VPS y validar certificado TLS (`TLS:0`), healthcheck (`healthy`, `HTTP:200`) y logs limpios (sin tokens ni credenciales).
 
 #### 8.8 Validación y pruebas de aceptación
-- [ ] 1. Un desktop se conecta al Relay desde una red doméstica.
-- [ ] 2. Un teléfono se conecta desde una red diferente (datos móviles / otra Wi-Fi).
-- [ ] 3. El emparejamiento mediante QR funciona (y limpia `?pair=` de la URL).
-- [ ] 4. Los comandos de pads (`play`, `stop`, edición, reordenamiento, borrado, pad tonal) llegan y responden ACK real.
-- [ ] 5. Los cambios de volumen (por pad y metrónomo) funcionan.
-- [ ] 6. El metrónomo completo (toggle, BPM, compás, acentos, subdivisión, modo de pulso) funciona remotamente.
-- [ ] 7. Los estados del desktop (progreso, fade-out, carga, beat activo) se reflejan en el teléfono.
-- [ ] 8. Las desconexiones de cualquiera de los extremos se detectan y muestran correctamente.
-- [ ] 9. La reconexión funciona sin bloquear la UI.
-- [ ] 10. Un teléfono no puede controlar un desktop sin autorización.
-- [ ] 11. Un teléfono no puede acceder a otra sesión manipulando identificadores.
-- [ ] 12. Códigos vencidos (`> 120 s`) o ya consumidos no pueden reutilizarse.
-- [ ] 13. Límites de tamaño de payload y frecuencia de mensajes se aplican correctamente.
-- [ ] 14. El modo local sigue funcionando sin depender del Relay ni de Internet.
-- [ ] 15. El frontend funciona desde Safari en iOS y Chrome en Android.
-- [ ] 16. La comunicación WSS usa un certificado TLS válido gestionado por Traefik.
-- [ ] 17. El modo Relay también funciona con ambos dispositivos en la misma red.
-- [ ] 18. El Relay puede reiniciarse y recuperarse de forma controlada (limpiando sesiones y permitiendo re-emparejar).
+- [x] 1. Un desktop se conecta al Relay desde una red doméstica.
+- [x] 2. Un teléfono se conecta desde una red diferente (datos móviles / otra Wi-Fi).
+- [x] 3. El emparejamiento mediante QR funciona (y limpia `?pair=` de la URL).
+- [x] 4. Los comandos de pads (`play`, `stop`, edición, reordenamiento, borrado, pad tonal) llegan y responden ACK real.
+- [x] 5. Los cambios de volumen (por pad y metrónomo) funcionan.
+- [x] 6. El metrónomo completo (toggle, BPM, compás, acentos, subdivisión, modo de pulso) funciona remotamente.
+- [x] 7. Los estados del desktop (progreso, fade-out, carga, beat activo) se reflejan en el teléfono.
+- [x] 8. Las desconexiones de cualquiera de los extremos se detectan y muestran correctamente.
+- [x] 9. La reconexión funciona sin bloquear la UI.
+- [x] 10. Un teléfono no puede controlar un desktop sin autorización.
+- [x] 11. Un teléfono no puede acceder a otra sesión manipulando identificadores.
+- [x] 12. Códigos vencidos (`> 120 s`) o ya consumidos no pueden reutilizarse.
+- [x] 13. Límites de tamaño de payload y frecuencia de mensajes se aplican correctamente.
+- [x] 14. El modo local sigue funcionando sin depender del Relay ni de Internet.
+- [x] 15. El frontend funciona desde Safari en iOS y Chrome en Android.
+- [x] 16. La comunicación WSS usa un certificado TLS válido gestionado por Traefik.
+- [x] 17. El modo Relay también funciona con ambos dispositivos en la misma red.
+- [x] 18. El Relay puede reiniciarse y recuperarse de forma controlada (limpiando sesiones y permitiendo re-emparejar).
 
-#### 8.9 Pulido UX de conexión y código de 6 dígitos
+#### 8.9 Pulido UX de conexión y código de 6 dígitos (`v4.1.0 – v4.1.3`)
 - [x] Código de emparejamiento acortado a **6 dígitos numéricos** (`formatRelayPairingCode`, teclado numérico `482 913`) con límite **global** anti brute-force en `@bgpads/relay` (`RELAY_PAIRING_GLOBAL_MAX_ATTEMPTS=25`).
-- [x] Simplificar modo Wi-Fi en Desktop y Remote: dejar solo selectores `iOS` / `Android` con nota informativa alternativa (sin botón duplicado ni bloque de fallback URL).
-- [x] Reordenar redes en Desktop a **Misma red (Wi-Fi) → Desde Internet → Tailscale (VPN)** y fijar defaults oficiales (`wss://relay.kebu.dev`, `https://bgpads.kebu.dev`) sin pedir URLs al usuario.
+- [x] Simplificar modo Wi-Fi en Desktop y Remote: dejar solo selectores `iOS / macOS` y `Android / Windows` con nota informativa alternativa (sin botón duplicado ni bloque de fallback URL), movidos en Desktop a la fila de **Copiar URL**.
+- [x] Reordenar redes en Desktop a **Misma red (Wi-Fi) → Desde Internet → Tailscale (VPN)** sin saltos de layout, fijar defaults oficiales (`wss://relay.kebu.dev`, `https://bgpads.kebu.dev`) y omitir PIN en Tailscale (`100.64.0.0/10`).
 - [x] En Remote: eliminar selector dual/banner amarillo de mixed-content, agregar switch discreto `HTTP ↔ HTTPS` (con nota de PWA), eliminar scrollbar interno de la card de inicio.
+- [x] Modo Relay abierto por defecto (sin input de `Desktop Auth Token` ni `remoteRelayHint` en Desktop) y apagado automático por inactividad tras `5 min` sin sesiones ni código vigente.
 
 ### Criterios de trabajo incremental
 - Trabajar sub-fase por sub-fase con cambios pequeños, verificables y commits incrementales.
