@@ -20,6 +20,7 @@ Registro vivo y numerado de etapas implementadas, planificadas y futuras del mon
 | 7 | Estabilización, portabilidad y audio hot-plug | `v3.1.0` | ✅ Completada | P1 · Alta |
 | 8 | Control Remoto vía Internet (WSS Relay) | `v4.0.0 – v4.1.0` | 🟠 En progreso | P1 · Alta |
 | 9 | Servidor Relay propio y opciones avanzadas | `v4.x+` | 🟡 Planificada | P3 · Baja |
+| 10 | Guía e información de Control Remoto | `v4.x+` | 🟡 Planificada | P3 · Baja |
 
 ---
 
@@ -412,8 +413,19 @@ relay/
 > Permite configurar opcionalmente un servidor WSS Relay y URL de app remota propios para escenarios de self-hosting sin afectar los defaults de `kebu.dev`.
 
 ### 9.1 Configuración avanzada opcional (self-hosting)
-- [ ] Agregar sección colapsable "Configuración avanzada (servidor propio)" en `RemoteConnectionPage.tsx` para editar `Relay URL` y `Remote App URL` cuando un usuario no quiera usar `wss://relay.kebu.dev` / `https://bgpads.kebu.dev`.
+- [ ] Agregar sección colapsable "Configuración avanzada (servidor propio)" en `RemoteConnectionPage.tsx` para editar `Relay URL`, `Remote App URL` y `RELAY_DESKTOP_AUTH_TOKEN` opcional cuando un usuario despliegue su propio Relay privado.
 - [ ] Permitir override equivalente de URL del Relay en `@bgpads/remote` (sin ensuciar el flujo principal).
+
+---
+
+## Etapa 10 — Guía e información de Control Remoto
+
+> **Estado:** 🟡 Planificada · **Versión objetivo:** `v4.x+` · **Prioridad:** P3 · Baja
+> Centraliza las explicaciones técnicas y guías de uso de Control Remoto (Wi-Fi LAN, Internet WSS cifrado, Tailscale, PWA e troubleshooting) en una pantalla dedicada para mantener limpia la vista principal de conexión.
+
+### 10.1 Pantalla de guía accesible desde el menú `Ayuda` / `Help`
+- [ ] Agregar opción **"Guía de Control Remoto"** en el menú superior `Ayuda` (`Help`) de Desktop (`desktop/src/main/index.ts`, `preload`, `App.tsx`).
+- [ ] Documentar cómo funciona cada modo (**Misma red Wi-Fi**, **Desde Internet** con relay WSS cifrado sin abrir puertos, **Tailscale VPN**), comportamiento de PWA instalada en iOS/Android y solución de problemas comunes (mDNS `.local`, firewall, código de 6 dígitos).
 
 ---
 

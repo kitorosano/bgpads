@@ -431,8 +431,19 @@ body.light .remote-page {
 .remote-page__actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
+}
+
+.remote-page__segmented--inline {
+  width: auto;
+  min-width: 196px;
+}
+
+.remote-page__segment--compact {
+  min-height: 30px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
 }
 
 .remote-page__hint {
