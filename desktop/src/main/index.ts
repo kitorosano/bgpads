@@ -1,4 +1,9 @@
-import { type RemoteSecurityConfig, type RemoteState } from '@bgpads/shared';
+import {
+  RELAY_DEFAULT_REMOTE_APP_URL,
+  RELAY_DEFAULT_URL,
+  type RemoteSecurityConfig,
+  type RemoteState
+} from '@bgpads/shared';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import { randomInt } from 'crypto';
 import {
@@ -116,11 +121,14 @@ const loadInitialRelayConfig = (): PersistedRelayConfig => {
       : null;
 
   const rawRelayUrl = typeof candidate?.relayUrl === 'string' ? candidate.relayUrl.trim() : '';
-  const relayUrl = isAllowedRelayUrl(rawRelayUrl) ? rawRelayUrl : '';
+  const relayUrl = rawRelayUrl && isAllowedRelayUrl(rawRelayUrl) ? rawRelayUrl : RELAY_DEFAULT_URL;
 
   const rawRemoteAppUrl =
     typeof candidate?.remoteAppUrl === 'string' ? candidate.remoteAppUrl.trim() : '';
-  const remoteAppUrl = isAllowedRemoteAppUrl(rawRemoteAppUrl) ? rawRemoteAppUrl : '';
+  const remoteAppUrl =
+    rawRemoteAppUrl && isAllowedRemoteAppUrl(rawRemoteAppUrl)
+      ? rawRemoteAppUrl
+      : RELAY_DEFAULT_REMOTE_APP_URL;
 
   const desktopAuthToken =
     typeof candidate?.desktopAuthToken === 'string' ? candidate.desktopAuthToken.trim() : '';
@@ -156,16 +164,13 @@ const sanitizeRelayConfigUpdate = (
   }
 
   const enabled = candidate.enabled;
-  const relayUrl = candidate.relayUrl.trim();
-  const remoteAppUrl = candidate.remoteAppUrl.trim();
+  const relayUrl = candidate.relayUrl.trim() || RELAY_DEFAULT_URL;
+  const remoteAppUrl = candidate.remoteAppUrl.trim() || RELAY_DEFAULT_REMOTE_APP_URL;
 
-  if (enabled && !relayUrl) {
-    throw new Error('Relay URL is required when Relay mode is enabled');
-  }
-  if (relayUrl && !isAllowedRelayUrl(relayUrl)) {
+  if (!isAllowedRelayUrl(relayUrl)) {
     throw new Error('Relay URL must use wss:// (or ws://localhost in development)');
   }
-  if (remoteAppUrl && !isAllowedRemoteAppUrl(remoteAppUrl)) {
+  if (!isAllowedRemoteAppUrl(remoteAppUrl)) {
     throw new Error('Remote app URL must use https:// (or http://localhost in development)');
   }
 
