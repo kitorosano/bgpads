@@ -30,6 +30,7 @@ export const useAudioPlayer = ({
 
   const startTimeRef = useRef<number>(0);
   const durationRef = useRef<number>(0);
+  const isLoopingRef = useRef<boolean>(false);
   const animFrameRef = useRef<number | null>(null);
 
   const isPlayingRef = useRef<string | null>(null);
@@ -45,24 +46,28 @@ export const useAudioPlayer = ({
     }
 
     const elapsed = performance.now() / 1000 - startTimeRef.current;
-    const progress = Math.min(elapsed / durationRef.current, 1);
+    const loopPosition = isLoopingRef.current
+      ? elapsed % durationRef.current
+      : Math.min(elapsed, durationRef.current);
+    const progress = Math.min(loopPosition / durationRef.current, 1);
 
-    setCurrentTime(elapsed);
+    setCurrentTime(loopPosition);
     setPlaybackProgress(progress);
 
-    if (progress < 1) {
+    if (isLoopingRef.current || progress < 1) {
       animFrameRef.current = requestAnimationFrame(updateProgress);
     }
   }, []);
 
   const startProgressTracking = useCallback(
-    (audioDuration: number) => {
+    (audioDuration: number, loop = false) => {
       if (animFrameRef.current !== null) {
         cancelAnimationFrame(animFrameRef.current);
       }
 
       startTimeRef.current = performance.now() / 1000;
       durationRef.current = audioDuration;
+      isLoopingRef.current = loop;
 
       setDuration(audioDuration);
       setCurrentTime(0);
@@ -85,6 +90,7 @@ export const useAudioPlayer = ({
 
     startTimeRef.current = 0;
     durationRef.current = 0;
+    isLoopingRef.current = false;
   }, []);
 
   useEffect(() => {
@@ -205,7 +211,8 @@ export const useAudioPlayer = ({
 
         const buffer = await audioEngine.play(resolved.key, resolved.path, {
           volume: track.volume,
-          fadeOutDuration
+          fadeOutDuration,
+          loop: Boolean(track.loop)
         });
         if (!buffer) {
           setLoadingTrackIds((previous) => {
@@ -252,7 +259,7 @@ export const useAudioPlayer = ({
         isPlayingRef.current = track.id;
         playingAudioKeyRef.current = resolved.key;
 
-        startProgressTracking(buffer.duration);
+        startProgressTracking(buffer.duration, Boolean(track.loop));
 
         return { ok: true, status: 'played' };
       } catch (error) {
@@ -277,6 +284,32 @@ export const useAudioPlayer = ({
   const setVolume = useCallback((volume: number) => {
     audioEngine.setVolume(volume);
   }, []);
+
+  const setLoop = useCallback(
+    (loop: boolean) => {
+      audioEngine.setLoop(loop);
+      const wasLooping = isLoopingRef.current;
+      isLoopingRef.current = loop;
+
+      if (wasLooping && !loop && startTimeRef.current && durationRef.current) {
+        const now = performance.now() / 1000;
+        const elapsed = now - startTimeRef.current;
+        const currentCyclePosition = elapsed % durationRef.current;
+        startTimeRef.current = now - currentCyclePosition;
+      }
+
+      if (
+        loop &&
+        !wasLooping &&
+        startTimeRef.current &&
+        durationRef.current &&
+        animFrameRef.current === null
+      ) {
+        animFrameRef.current = requestAnimationFrame(updateProgress);
+      }
+    },
+    [updateProgress]
+  );
 
   const retain = useCallback((audioKey: string) => {
     audioEngine.retain(audioKey);
@@ -307,6 +340,7 @@ export const useAudioPlayer = ({
     release,
     releaseUnreferenced,
     setFadeOutDuration,
-    setVolume
+    setVolume,
+    setLoop
   };
 };

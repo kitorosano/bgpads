@@ -20,6 +20,7 @@ export interface AudioTrack {
   volume: number;
   bpm: number;
   timeSignature: string;
+  loop?: boolean;
 }
 
 export interface AppConfig {
