@@ -13,3 +13,6 @@ out/
 
 # Logs
 *.log*
+
+# Graphify
+graphify-out/
