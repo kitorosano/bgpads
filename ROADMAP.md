@@ -18,7 +18,8 @@ Registro vivo y numerado de etapas implementadas, planificadas y futuras del mon
 | 5 | Higiene técnica y estabilización | `v3.0.0` | ✅ Completada | P2 · Media |
 | 6 | Expansión, seguridad LAN, PWA y distribución | `v3.0.0` | ✅ Completada | P3 · Baja |
 | 7 | Estabilización, portabilidad y audio hot-plug | `v3.1.0` | ✅ Completada | P1 · Alta |
-| 8 | Control Remoto vía Internet (WSS Relay) | `v4.0.0` | 🟠 En progreso | P1 · Alta |
+| 8 | Control Remoto vía Internet (WSS Relay) | `v4.0.0 – v4.1.0` | 🟠 En progreso | P1 · Alta |
+| 9 | Servidor Relay propio y opciones avanzadas | `v4.x+` | 🟡 Planificada | P3 · Baja |
 
 ---
 
@@ -391,11 +392,28 @@ relay/
 - [ ] 17. El modo Relay también funciona con ambos dispositivos en la misma red.
 - [ ] 18. El Relay puede reiniciarse y recuperarse de forma controlada (limpiando sesiones y permitiendo re-emparejar).
 
+#### 8.9 Pulido UX de conexión y código de 6 dígitos
+- [x] Código de emparejamiento acortado a **6 dígitos numéricos** (`formatRelayPairingCode`, teclado numérico `482 913`) con límite **global** anti brute-force en `@bgpads/relay` (`RELAY_PAIRING_GLOBAL_MAX_ATTEMPTS=25`).
+- [x] Simplificar modo Wi-Fi en Desktop y Remote: dejar solo selectores `iOS` / `Android` con nota informativa alternativa (sin botón duplicado ni bloque de fallback URL).
+- [x] Reordenar redes en Desktop a **Misma red (Wi-Fi) → Desde Internet → Tailscale (VPN)** y fijar defaults oficiales (`wss://relay.kebu.dev`, `https://bgpads.kebu.dev`) sin pedir URLs al usuario.
+- [x] En Remote: eliminar selector dual/banner amarillo de mixed-content, agregar switch discreto `HTTP ↔ HTTPS` (con nota de PWA), eliminar scrollbar interno de la card de inicio.
+
 ### Criterios de trabajo incremental
 - Trabajar sub-fase por sub-fase con cambios pequeños, verificables y commits incrementales.
 - No avanzar a la siguiente sub-fase sin validar build/tests de la anterior.
 - Presentar los archivos a modificar antes de editar y no sobrescribir lógica existente sin comprenderla.
 - Documentar cualquier desviación respecto al diseño de esta etapa.
+
+---
+
+## Etapa 9 — Servidor Relay propio y opciones avanzadas
+
+> **Estado:** 🟡 Planificada · **Versión objetivo:** `v4.x+` · **Prioridad:** P3 · Baja
+> Permite configurar opcionalmente un servidor WSS Relay y URL de app remota propios para escenarios de self-hosting sin afectar los defaults de `kebu.dev`.
+
+### 9.1 Configuración avanzada opcional (self-hosting)
+- [ ] Agregar sección colapsable "Configuración avanzada (servidor propio)" en `RemoteConnectionPage.tsx` para editar `Relay URL` y `Remote App URL` cuando un usuario no quiera usar `wss://relay.kebu.dev` / `https://bgpads.kebu.dev`.
+- [ ] Permitir override equivalente de URL del Relay en `@bgpads/remote` (sin ensuciar el flujo principal).
 
 ---
 
