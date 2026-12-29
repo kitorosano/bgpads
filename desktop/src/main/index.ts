@@ -428,6 +428,17 @@ app.whenReady().then(() => {
     onStatusChange: (status) => {
       if (!mainWindow || mainWindow.isDestroyed()) return;
       mainWindow.webContents.send('relay-status-changed', status);
+    },
+    onAutoDisabled: () => {
+      currentRelayConfig = {
+        ...currentRelayConfig,
+        enabled: false
+      };
+      const existingConfig = readConfig();
+      writeConfig({
+        ...(existingConfig || {}),
+        relayConfig: currentRelayConfig
+      });
     }
   });
 

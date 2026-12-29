@@ -25,6 +25,7 @@ import type {
 const MAX_USER_AGENT_LENGTH = 200;
 const MAX_DESKTOP_NAME_LENGTH = 100;
 const WAN_PROGRESS_THROTTLE_MS = 250;
+const RELAY_IDLE_TIMEOUT_MS = 5 * 60_000;
 const RECONNECT_BASE_DELAY_MS = 1_000;
 const RECONNECT_MAX_DELAY_MS = 30_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -107,19 +108,23 @@ const rawDataToString = (data: RawData): string => {
 
 export interface RelayClientOptions {
   initialConfig: PersistedRelayConfig;
+  idleTimeoutMs?: number;
   onCommandRequest: (
     request: RemoteCommandRequest,
     sessionId: string
   ) => Promise<RemoteCommandResponse>;
   onClientsChange?: (clients: RemoteClientInfo[]) => void;
   onStatusChange?: (status: RelayStatusSnapshot) => void;
+  onAutoDisabled?: () => void;
 }
 
 export const createRelayClient = ({
   initialConfig,
+  idleTimeoutMs = RELAY_IDLE_TIMEOUT_MS,
   onCommandRequest,
   onClientsChange,
-  onStatusChange
+  onStatusChange,
+  onAutoDisabled
 }: RelayClientOptions) => {
   let config: PersistedRelayConfig = {
     enabled: Boolean(initialConfig.enabled),
@@ -146,6 +151,7 @@ export const createRelayClient = ({
   let heartbeatTimeoutTimer: NodeJS.Timeout | null = null;
   let pairingExpiryTimer: NodeJS.Timeout | null = null;
   let throttleTimer: NodeJS.Timeout | null = null;
+  let idleTimer: NodeJS.Timeout | null = null;
 
   let currentState: RemoteState | null = null;
   let lastDiscreteKey: string | null = null;
@@ -218,6 +224,52 @@ export const createRelayClient = ({
     throttleTimer = clearTimer(throttleTimer);
   };
 
+  const clearIdleTimer = (): void => {
+    idleTimer = clearTimer(idleTimer);
+  };
+
+  const syncIdleTimer = (): void => {
+    const isActive = sessions.size > 0 || pairingPending || pairingCode !== null;
+    if (closed || !config.enabled || connectionState !== 'connected' || isActive || idleTimeoutMs <= 0) {
+      clearIdleTimer();
+      return;
+    }
+
+    if (idleTimer) return;
+
+    idleTimer = setTimeout(() => {
+      idleTimer = null;
+      if (
+        closed ||
+        !config.enabled ||
+        connectionState !== 'connected' ||
+        sessions.size > 0 ||
+        pairingPending ||
+        pairingCode !== null
+      ) {
+        return;
+      }
+
+      console.log('[RelayClient] Auto-disabling relay after inactivity');
+      config = { ...config, enabled: false };
+      authRejected = false;
+      reconnectAttempt = 0;
+      teardownSocket();
+      desktopId = null;
+      clearPairingState();
+      clearSessions();
+      lastDiscreteKey = null;
+      connectionState = 'disabled';
+      lastError = null;
+      emitStatus();
+      try {
+        onAutoDisabled?.();
+      } catch (error) {
+        console.error('[RelayClient] onAutoDisabled callback failed:', error);
+      }
+    }, idleTimeoutMs);
+  };
+
   const sendMessage = (message: RelayDesktopToRelayMessage): boolean => {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return false;
@@ -260,6 +312,7 @@ export const createRelayClient = ({
         pairingCode = null;
         pairingExpiresAt = null;
         emitStatus();
+        syncIdleTimer();
       }
     }, delayMs);
   };
@@ -297,6 +350,7 @@ export const createRelayClient = ({
     clearHeartbeatTimers();
     reconnectTimer = clearTimer(reconnectTimer);
     clearStateThrottle();
+    clearIdleTimer();
 
     const active = socket;
     socket = null;
@@ -393,6 +447,7 @@ export const createRelayClient = ({
         startHeartbeat(activeSocket, generation);
         console.log('[RelayClient] Authenticated with relay server');
         emitStatus();
+        syncIdleTimer();
         return;
 
       case 'relay.desktop.auth.error':
@@ -418,6 +473,7 @@ export const createRelayClient = ({
         const ttlSec = Math.max(0, Math.round((message.expiresAt - Date.now()) / 1000));
         console.log(`[RelayClient] Pairing code issued (expires in ${ttlSec}s)`);
         emitStatus();
+        syncIdleTimer();
         return;
       }
 
@@ -426,6 +482,7 @@ export const createRelayClient = ({
         lastError = message.error.message;
         console.warn(`[RelayClient] Pairing error (${message.error.code})`);
         emitStatus();
+        syncIdleTimer();
         return;
 
       case 'relay.session.connected': {
@@ -439,6 +496,7 @@ export const createRelayClient = ({
         };
         sessions.set(message.sessionId, clientInfo);
         console.log('[RelayClient] Mobile session connected');
+        syncIdleTimer();
         emitClients();
         if (currentState) {
           sendStateNow(currentState, message.sessionId);
@@ -450,6 +508,7 @@ export const createRelayClient = ({
         if (sessions.delete(message.sessionId)) {
           console.log('[RelayClient] Mobile session disconnected');
           emitClients();
+          syncIdleTimer();
         }
         return;
 
@@ -642,6 +701,7 @@ export const createRelayClient = ({
 
     sessions.delete(sessionId);
     emitClients();
+    syncIdleTimer();
     return true;
   };
 
@@ -654,6 +714,7 @@ export const createRelayClient = ({
 
     pairingPending = true;
     lastError = null;
+    syncIdleTimer();
     emitStatus();
 
     const sent = sendMessage({ type: 'relay.pair.request' });
@@ -661,6 +722,7 @@ export const createRelayClient = ({
       pairingPending = false;
       lastError = 'Failed to request pairing code from relay';
       emitStatus();
+      syncIdleTimer();
       return false;
     }
 
