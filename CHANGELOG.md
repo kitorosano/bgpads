@@ -15,6 +15,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [4.1.3] - 2026-12-29
+
+### Agregado
+- **desktop**: apagado automático por inactividad de la conexión WSS Relay (`5 min` sin dispositivos conectados ni código de emparejamiento activo/pendiente), actualizando y persistiendo `relayConfig.enabled = false` en `bgpads-config.json` vía `onAutoDisabled`.
+
+---
+
 ## [4.1.2] - 2026-12-29
 
 ### Cambiado
