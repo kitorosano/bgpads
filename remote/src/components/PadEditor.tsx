@@ -100,7 +100,8 @@ export function PadEditor({ track, isActive, disabled, onClose, onSave, onDelete
       name: name.trim(),
       color,
       volume,
-      bpm: clampBpm(parsedBpm)
+      bpm: clampBpm(parsedBpm),
+      ...(track.timeSignature !== undefined ? { timeSignature: track.timeSignature } : {})
     });
 
     isSubmittingRef.current = false;

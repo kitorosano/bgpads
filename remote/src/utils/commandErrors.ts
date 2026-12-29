@@ -18,6 +18,13 @@ const ERROR_CODE_TO_TRANSLATION: Record<string, TranslationKey> = {
   TONAL_BANK_CHANGED: 'errorTonalBankChanged',
   TONAL_KEY_UNAVAILABLE: 'errorTonalKeyUnavailable',
   TONAL_BANK_VALIDATION_FAILED: 'errorTonalBankValidationFailed',
+  INVALID_BPM: 'errorInvalidBpm',
+  INVALID_TIME_SIGNATURE: 'errorInvalidTimeSignature',
+  INVALID_GROUPING: 'errorInvalidGrouping',
+  INVALID_BEAT_ACCENTS: 'errorInvalidBeatAccents',
+  INVALID_SUBDIVISION: 'errorInvalidSubdivision',
+  INVALID_PULSE_MODE: 'errorInvalidPulseMode',
+  INVALID_VOLUME: 'errorInvalidVolume',
   COMMAND_FAILED: 'errorCommandFailed'
 };
 

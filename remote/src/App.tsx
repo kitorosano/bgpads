@@ -2,6 +2,7 @@ import type { RemoteTrack, TonalPadKey } from '@bgpads/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import { ConnectionScreen } from './components/ConnectionScreen';
+import { MetronomeControlSheet } from './components/MetronomeControlSheet';
 import { MetronomeFab } from './components/MetronomeFab';
 import { PadEditor } from './components/PadEditor';
 import { PadGrid } from './components/PadGrid';
@@ -21,6 +22,7 @@ function App() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [isTonalPickerOpen, setIsTonalPickerOpen] = useState(false);
+  const [isMetronomeSheetOpen, setIsMetronomeSheetOpen] = useState(false);
   const [commandError, setCommandError] = useState<string | null>(null);
   const errorTimerRef = useRef<number | null>(null);
 
@@ -68,6 +70,7 @@ function App() {
     setIsEditMode((previous) => !previous);
     setSelectedTrackId(null);
     setIsTonalPickerOpen(false);
+    setIsMetronomeSheetOpen(false);
     dismissCommandError();
   };
 
@@ -131,7 +134,8 @@ function App() {
   };
 
   const selectedTrack = remoteState.tracks.find((track) => track.id === selectedTrackId) ?? null;
-  const activeTrack = remoteState.tracks.find((track) => track.id === remoteState.playingTrackId);
+  const activeTrack =
+    remoteState.tracks.find((track) => track.id === remoteState.playingTrackId) ?? null;
   const metronomeColor = activeTrack?.color;
 
   return (
@@ -143,9 +147,14 @@ function App() {
         currentBeat={remoteState.currentBeat}
         timeSignature={remoteState.timeSignature}
         beatAccents={remoteState.beatAccents}
+        beatAccentLevels={remoteState.beatAccentLevels}
+        metronomeGrouping={remoteState.metronomeGrouping}
+        metronomeSubdivision={remoteState.metronomeSubdivision}
+        metronomePulseMode={remoteState.metronomePulseMode}
         metronomeColor={metronomeColor}
         status={status}
         onToggleEditMode={handleToggleEditMode}
+        onOpenMetronomeSheet={() => setIsMetronomeSheetOpen(true)}
       />
 
       {commandError && (
@@ -182,10 +191,30 @@ function App() {
           isPlaying={remoteState.metronomePlaying}
           currentBeat={remoteState.currentBeat}
           beatAccents={remoteState.beatAccents}
+          beatAccentLevels={remoteState.beatAccentLevels}
           activeColor={metronomeColor}
           disabled={status !== 'connected'}
           sendCommand={sendCommand}
           onCommandError={showCommandError}
+        />
+      )}
+
+      {!isEditMode && isMetronomeSheetOpen && (
+        <MetronomeControlSheet
+          bpm={remoteState.bpm}
+          metronomePlaying={remoteState.metronomePlaying}
+          metronomeVolume={remoteState.metronomeVolume}
+          currentBeat={remoteState.currentBeat}
+          timeSignature={remoteState.timeSignature}
+          beatAccents={remoteState.beatAccents}
+          beatAccentLevels={remoteState.beatAccentLevels}
+          metronomeSubdivision={remoteState.metronomeSubdivision}
+          metronomePulseMode={remoteState.metronomePulseMode}
+          metronomeGrouping={remoteState.metronomeGrouping}
+          activeTrack={activeTrack}
+          disabled={status !== 'connected'}
+          sendCommand={sendCommand}
+          onClose={() => setIsMetronomeSheetOpen(false)}
         />
       )}
 

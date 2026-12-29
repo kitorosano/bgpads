@@ -1,3 +1,4 @@
+import type { BeatAccentLevel } from '@bgpads/shared';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import type { SendRemoteCommand } from '../types';
@@ -10,6 +11,7 @@ interface Props {
   isPlaying: boolean;
   currentBeat: number;
   beatAccents: number[];
+  beatAccentLevels: BeatAccentLevel[];
   activeColor?: string;
   disabled: boolean;
   sendCommand: SendRemoteCommand;
@@ -20,6 +22,7 @@ export function MetronomeFab({
   isPlaying,
   currentBeat,
   beatAccents,
+  beatAccentLevels,
   activeColor,
   disabled,
   sendCommand,
@@ -29,7 +32,9 @@ export function MetronomeFab({
   const [isPending, setIsPending] = useState(false);
   const isPendingRef = useRef(false);
 
-  const isAccentedBeat = isPlaying && beatAccents.includes(currentBeat);
+  const activeBeatLevel: BeatAccentLevel = isPlaying
+    ? (beatAccentLevels[currentBeat] ?? (beatAccents.includes(currentBeat) ? 3 : 1))
+    : 0;
 
   const handleToggle = async () => {
     if (disabled || isPendingRef.current) return;
@@ -66,9 +71,7 @@ export function MetronomeFab({
       {isPlaying && (
         <span
           key={currentBeat}
-          className={`metronome-fab__pulse ${
-            isAccentedBeat ? 'metronome-fab__pulse--accented' : ''
-          }`}
+          className={`metronome-fab__pulse metronome-fab__pulse--level-${activeBeatLevel}`}
           aria-hidden="true"
         />
       )}
