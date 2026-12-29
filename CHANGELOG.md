@@ -15,6 +15,19 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [4.1.1] - 2026-12-29
+
+Ajustes de UX en Control Remoto (Desktop), exención de PIN para Tailscale y modo Relay público sin fricción de token.
+
+### Cambiado
+- **desktop**: en Control Remoto, la fila superior mantiene fijo el selector de 3 redes sin saltos de layout; el selector `iOS` / `Android` pasa a la misma fila que **Copiar URL** y se muestra únicamente en **Misma red (Wi-Fi)**.
+- **desktop**: la tarjeta de **Seguridad LAN (PIN)** se oculta en **Tailscale (VPN)** y `remoteControlServer.ts` exime automáticamente de PIN a conexiones desde el rango Tailscale (`100.64.0.0/10`, `isTailscaleAddress`).
+- **desktop**: eliminados el input de `Desktop Auth Token` y el texto explicativo `remoteRelayHint` de la pestaña **Desde Internet** para un flujo directo de 1 click.
+- **relay**: `deploy.sh` deja `RELAY_DESKTOP_AUTH_TOKEN=` vacío por defecto (el token sigue soportado como opción para self-hosting en Etapa 9).
+- **docs**: agregada **Etapa 10 — Guía e información de Control Remoto** (menú `Ayuda` / `Help`) y actualizado el alcance de Etapa 9 en `ROADMAP.md`.
+
+---
+
 ## [4.1.0] - 2026-12-29
 
 Pulido de UX en conexión remota (Desktop y Remote), defaults oficiales en `kebu.dev` y código de emparejamiento numérico de 6 dígitos con protección global contra fuerza bruta (`8.9`).

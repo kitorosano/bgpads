@@ -20,6 +20,7 @@ import { createReadStream, promises as fsPromises } from 'fs';
 import { createServer } from 'http';
 import { extname, join, relative, resolve } from 'path';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { isTailscaleAddress } from './network';
 
 interface Props {
   onCommandRequest: (
@@ -169,6 +170,8 @@ export const createRemoteControlServer = ({
   const authRateLimits = new Map<string, AuthRateLimitEntry>();
 
   const isPinRequired = (): boolean => securityConfig.requirePin && securityConfig.pin.length > 0;
+  const isPinRequiredForAddress = (address: string): boolean =>
+    isPinRequired() && !isTailscaleAddress(address);
 
   const getConnectedClients = (): RemoteClientInfo[] =>
     Array.from(clients.values(), ({ id, address, userAgent, connectedAt, authenticated }) => ({
@@ -213,13 +216,14 @@ export const createRemoteControlServer = ({
   };
 
   server.on('connection', (socket, request) => {
+    const address = normalizeRemoteAddress(request.socket.remoteAddress);
     const client: TrackedClient = {
       id: randomUUID(),
       socket,
-      address: normalizeRemoteAddress(request.socket.remoteAddress),
+      address,
       userAgent: sanitizeUserAgent(request.headers['user-agent']),
       connectedAt: Date.now(),
-      authenticated: !isPinRequired()
+      authenticated: !isPinRequiredForAddress(address)
     };
 
     clients.set(client.id, client);
@@ -237,7 +241,7 @@ export const createRemoteControlServer = ({
 
       const authRequest = parseRemoteAuthRequest(message);
       if (authRequest) {
-        if (!isPinRequired()) {
+        if (!isPinRequiredForAddress(client.address)) {
           const authChanged = !client.authenticated;
           client.authenticated = true;
           sendIfOpen(socket, serializeRemoteAuthResult({ type: 'auth.result', success: true }));
@@ -433,6 +437,14 @@ export const createRemoteControlServer = ({
       let changed = false;
 
       for (const client of clients.values()) {
+        if (isTailscaleAddress(client.address)) {
+          if (!client.authenticated) {
+            client.authenticated = true;
+            changed = true;
+            sendCurrentStateToClient(client.socket);
+          }
+          continue;
+        }
         if (client.authenticated) {
           client.authenticated = false;
           changed = true;

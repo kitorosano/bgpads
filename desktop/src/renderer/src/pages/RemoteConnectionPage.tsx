@@ -203,16 +203,13 @@ export const RemoteConnectionPage = () => {
   const [disconnectingIds, setDisconnectingIds] = useState<Record<string, boolean>>({});
 
   const [relayStatus, setRelayStatus] = useState<RelayStatusSnapshot | null>(null);
-  const [relayTokenDraft, setRelayTokenDraft] = useState('');
   const [isSavingRelay, setIsSavingRelay] = useState(false);
   const [relayFormError, setRelayFormError] = useState<string | null>(null);
-  const [relaySavedNotice, setRelaySavedNotice] = useState(false);
   const [isRequestingCode, setIsRequestingCode] = useState(false);
   const [hadPairingCode, setHadPairingCode] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const savedNoticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadConnectionOptions = useCallback(async (isInitial = false) => {
     if (!isInitial) {
@@ -313,9 +310,6 @@ export const RemoteConnectionPage = () => {
       if (copyTimeoutRef.current) {
         clearTimeout(copyTimeoutRef.current);
       }
-      if (savedNoticeTimeoutRef.current) {
-        clearTimeout(savedNoticeTimeoutRef.current);
-      }
     };
   }, []);
 
@@ -412,58 +406,25 @@ export const RemoteConnectionPage = () => {
     }
   };
 
-  const showSavedFeedback = () => {
-    setRelaySavedNotice(true);
-    if (savedNoticeTimeoutRef.current) {
-      clearTimeout(savedNoticeTimeoutRef.current);
-    }
-    savedNoticeTimeoutRef.current = setTimeout(() => {
-      setRelaySavedNotice(false);
-    }, 2000);
-  };
+  const handleToggleRelay = async () => {
+    if (!relayStatus || isSavingRelay) return;
 
-  const persistRelayConfig = async (nextEnabled: boolean, tokenUpdate: string | undefined) => {
+    const nextEnabled = !relayStatus.enabled;
     setIsSavingRelay(true);
     setRelayFormError(null);
     try {
       const updated = await window.api.setRelayConfig({
         enabled: nextEnabled,
         relayUrl: RELAY_DEFAULT_URL,
-        remoteAppUrl: RELAY_DEFAULT_REMOTE_APP_URL,
-        desktopAuthToken: tokenUpdate
+        remoteAppUrl: RELAY_DEFAULT_REMOTE_APP_URL
       });
       setRelayStatus(updated);
-      if (tokenUpdate !== undefined) {
-        setRelayTokenDraft('');
-      }
-      showSavedFeedback();
     } catch (error) {
       console.error('Failed to save Relay configuration:', error);
       setRelayFormError(error instanceof Error ? error.message : t('remoteRelaySaveFailed'));
     } finally {
       setIsSavingRelay(false);
     }
-  };
-
-  const handleToggleRelay = async () => {
-    if (!relayStatus || isSavingRelay) return;
-
-    const nextEnabled = !relayStatus.enabled;
-    const tokenUpdate = relayTokenDraft.trim() ? relayTokenDraft.trim() : undefined;
-    await persistRelayConfig(nextEnabled, tokenUpdate);
-  };
-
-  const handleSaveRelayForm = async () => {
-    if (!relayStatus || isSavingRelay) return;
-
-    const tokenUpdate = relayTokenDraft.trim() ? relayTokenDraft.trim() : undefined;
-    await persistRelayConfig(relayStatus.enabled, tokenUpdate);
-  };
-
-  const handleClearRelayToken = async () => {
-    if (!relayStatus || isSavingRelay) return;
-
-    await persistRelayConfig(relayStatus.enabled, '');
   };
 
   const handleRequestPairingCode = async () => {
@@ -603,73 +564,6 @@ export const RemoteConnectionPage = () => {
         </header>
 
         <section className="remote-page__controls-panel" aria-label={t('remoteTitle')}>
-          {network !== 'relay' && (
-            <div className="remote-page__control-group">
-              <span className="remote-page__label" id="remote-device-label">
-                {t('remoteDeviceLabel')}
-              </span>
-              <div
-                className="remote-page__segmented"
-                role="group"
-                aria-labelledby="remote-device-label"
-              >
-                <button
-                  type="button"
-                  className={`remote-page__segment${
-                    device === 'ios' ? ' remote-page__segment--active' : ''
-                  }`}
-                  aria-pressed={device === 'ios'}
-                  onClick={() => handleSelectDevice('ios')}
-                >
-                  <span className="remote-page__segment-row">
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <rect x="6" y="2" width="12" height="20" rx="2.5" />
-                      <line x1="10" y1="5" x2="14" y2="5" />
-                    </svg>
-                    <span>{t('remoteDeviceIos')}</span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`remote-page__segment${
-                    device === 'android' ? ' remote-page__segment--active' : ''
-                  }`}
-                  aria-pressed={device === 'android'}
-                  onClick={() => handleSelectDevice('android')}
-                >
-                  <span className="remote-page__segment-row">
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <rect x="5" y="2" width="14" height="20" rx="2" />
-                      <circle cx="12" cy="18" r="1" />
-                    </svg>
-                    <span>{t('remoteDeviceAndroid')}</span>
-                  </span>
-                </button>
-              </div>
-            </div>
-          )}
-
           <div className="remote-page__control-group">
             <span className="remote-page__label" id="remote-network-label">
               {t('remoteNetworkLabel')}
@@ -826,76 +720,11 @@ export const RemoteConnectionPage = () => {
             </div>
 
             <div className="remote-page__relay-body">
-              <div className="remote-page__relay-form">
-                <div className="remote-page__field">
-                  <div className="remote-page__field-label-row">
-                    <label className="remote-page__label" htmlFor="relay-token-input">
-                      {t('remoteRelayTokenLabel')}
-                    </label>
-                    {relayStatus?.hasDesktopAuthToken && (
-                      <span className="remote-page__token-badge">
-                        {t('remoteRelayTokenConfiguredBadge')}
-                      </span>
-                    )}
-                  </div>
-                  <div className="remote-page__token-row">
-                    <input
-                      id="relay-token-input"
-                      type="password"
-                      className="remote-page__input"
-                      value={relayTokenDraft}
-                      onChange={(event) => {
-                        setRelayTokenDraft(event.target.value);
-                        setRelayFormError(null);
-                      }}
-                      placeholder={
-                        relayStatus?.hasDesktopAuthToken
-                          ? t('remoteRelayTokenConfiguredPlaceholder')
-                          : t('remoteRelayTokenPlaceholder')
-                      }
-                      disabled={isSavingRelay}
-                      autoComplete="new-password"
-                    />
-                    {relayStatus?.hasDesktopAuthToken && (
-                      <button
-                        type="button"
-                        className="remote-page__btn remote-page__btn--ghost remote-page__btn--compact"
-                        disabled={isSavingRelay}
-                        onClick={() => void handleClearRelayToken()}
-                      >
-                        {t('remoteRelayTokenClear')}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="remote-page__relay-form-footer">
-                  <button
-                    type="button"
-                    className="remote-page__btn remote-page__btn--primary"
-                    disabled={!relayStatus || isSavingRelay}
-                    onClick={() => void handleSaveRelayForm()}
-                  >
-                    {isSavingRelay ? t('remoteRelaySaving') : t('remoteRelaySave')}
-                  </button>
-
-                  {relaySavedNotice && (
-                    <span className="remote-page__relay-feedback">{t('remoteRelaySaved')}</span>
-                  )}
-
-                  {relayStatus?.desktopId && (
-                    <span className="remote-page__desktop-id">
-                      {t('remoteRelayDesktopId')}: {relayStatus.desktopId}
-                    </span>
-                  )}
-                </div>
-
-                {(relayFormError || relayStatus?.lastError) && (
-                  <p className="remote-page__relay-error" role="alert">
-                    {relayFormError ?? relayStatus?.lastError}
-                  </p>
-                )}
-              </div>
+              {(relayFormError || relayStatus?.lastError) && (
+                <p className="remote-page__relay-error" role="alert">
+                  {relayFormError ?? relayStatus?.lastError}
+                </p>
+              )}
 
               <div className="remote-page__pairing-panel">
                 <div className="remote-page__pairing-header">
@@ -1009,8 +838,6 @@ export const RemoteConnectionPage = () => {
                   </p>
                 )}
               </div>
-
-              <p className="remote-page__hint">{t('remoteRelayHint')}</p>
             </div>
           </section>
         ) : (
@@ -1102,6 +929,68 @@ export const RemoteConnectionPage = () => {
                       </>
                     )}
                   </button>
+
+                  {network === 'wifi' && (
+                    <div
+                      className="remote-page__segmented remote-page__segmented--inline"
+                      role="group"
+                      aria-label={t('remoteDeviceLabel')}
+                    >
+                      <button
+                        type="button"
+                        className={`remote-page__segment remote-page__segment--compact${
+                          device === 'ios' ? ' remote-page__segment--active' : ''
+                        }`}
+                        aria-pressed={device === 'ios'}
+                        onClick={() => handleSelectDevice('ios')}
+                      >
+                        <span className="remote-page__segment-row">
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <rect x="6" y="2" width="12" height="20" rx="2.5" />
+                            <line x1="10" y1="5" x2="14" y2="5" />
+                          </svg>
+                          <span>{t('remoteDeviceIos')}</span>
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className={`remote-page__segment remote-page__segment--compact${
+                          device === 'android' ? ' remote-page__segment--active' : ''
+                        }`}
+                        aria-pressed={device === 'android'}
+                        onClick={() => handleSelectDevice('android')}
+                      >
+                        <span className="remote-page__segment-row">
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <rect x="5" y="2" width="14" height="20" rx="2" />
+                            <circle cx="12" cy="18" r="1" />
+                          </svg>
+                          <span>{t('remoteDeviceAndroid')}</span>
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <p className="remote-page__hint">{resolvedView.hint}</p>
@@ -1141,7 +1030,7 @@ export const RemoteConnectionPage = () => {
           </section>
         )}
 
-        {network !== 'relay' && (
+        {network === 'wifi' && (
           <section className="remote-page__card" aria-labelledby="remote-security-heading">
           <div className="remote-page__section-header">
             <div className="remote-page__section-heading-group">
