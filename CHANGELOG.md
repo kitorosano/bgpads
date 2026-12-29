@@ -15,6 +15,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [4.1.2] - 2026-12-29
+
+### Cambiado
+- **desktop / remote**: actualizadas las etiquetas del selector de dispositivo de `iOS` / `Android` a `iOS / macOS` y `Android / Windows` (y sus textos de ayuda en ES/EN) para dejar claro que clientes de escritorio también pueden conectarse por el mismo flujo.
+
+---
+
 ## [4.1.1] - 2026-12-29
 
 Ajustes de UX en Control Remoto (Desktop), exención de PIN para Tailscale y modo Relay público sin fricción de token.

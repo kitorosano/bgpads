@@ -135,8 +135,8 @@ export const translations = {
     remoteTitle: 'Control Remoto',
     remoteSubtitle: 'Conecta tu teléfono para controlar pads y metrónomo en vivo.',
     remoteDeviceLabel: 'Dispositivo',
-    remoteDeviceIos: 'iOS',
-    remoteDeviceAndroid: 'Android',
+    remoteDeviceIos: 'iOS / macOS',
+    remoteDeviceAndroid: 'Android / Windows',
     remoteNetworkLabel: 'Red',
     remoteNetworkWifi: 'Misma red (Wi-Fi)',
     remoteNetworkTailscale: 'Tailscale (VPN)',
@@ -154,9 +154,9 @@ export const translations = {
     remoteUseDirectIp: 'Usar IP directa',
     remoteUseMdns: 'Usar .local',
     remoteHintIosWifi:
-      'iOS usa .local de forma nativa en Safari. Si tu router bloquea mDNS, abre {altUrl}.',
+      'iOS y macOS usan .local de forma nativa (Bonjour/mDNS). Si tu router bloquea mDNS, abre {altUrl}.',
     remoteHintAndroidWifi:
-      'Android usa la IP directa para mayor estabilidad. Alternativa: {altUrl}.',
+      'Android y Windows usan la IP directa para mayor estabilidad. Alternativa: {altUrl}.',
     remoteHintTailscale:
       'Asegúrate de que tu teléfono también esté conectado a la misma tailnet de Tailscale.',
     remoteWifiUnavailableTitle: 'Sin red Wi-Fi / LAN detectada',
@@ -410,8 +410,8 @@ export const translations = {
     remoteTitle: 'Remote Control',
     remoteSubtitle: 'Connect your phone to control pads and metronome live.',
     remoteDeviceLabel: 'Device',
-    remoteDeviceIos: 'iOS',
-    remoteDeviceAndroid: 'Android',
+    remoteDeviceIos: 'iOS / macOS',
+    remoteDeviceAndroid: 'Android / Windows',
     remoteNetworkLabel: 'Network',
     remoteNetworkWifi: 'Same Wi-Fi',
     remoteNetworkTailscale: 'Tailscale (VPN)',
@@ -429,9 +429,9 @@ export const translations = {
     remoteUseDirectIp: 'Use direct IP',
     remoteUseMdns: 'Use .local',
     remoteHintIosWifi:
-      'iOS resolves .local natively in Safari. If your router blocks mDNS, open {altUrl}.',
+      'iOS and macOS resolve .local natively (Bonjour/mDNS). If your router blocks mDNS, open {altUrl}.',
     remoteHintAndroidWifi:
-      'Android uses the direct IP for better reliability. Alternative: {altUrl}.',
+      'Android and Windows use the direct IP for better reliability. Alternative: {altUrl}.',
     remoteHintTailscale: 'Make sure your phone is also connected to the same Tailscale tailnet.',
     remoteWifiUnavailableTitle: 'No Wi-Fi / LAN connection detected',
     remoteWifiUnavailableBody:
