@@ -1,3 +1,4 @@
+import { BeatAccentLevel, MetronomePulseMode, MetronomeSubdivision } from '@bgpads/shared';
 import { AppConfig, AudioTrack } from '@renderer/types';
 import { createContext, Dispatch, SetStateAction } from 'react';
 import { Language, Theme } from 'src/types';
@@ -23,6 +24,10 @@ export interface AppConfigContextValue {
   metronomeHarmonicCount: number;
 
   beatAccents: number[];
+  beatAccentLevels: BeatAccentLevel[];
+  metronomeSubdivision: MetronomeSubdivision;
+  metronomePulseMode: MetronomePulseMode;
+  metronomeGrouping: number[];
   metronomeAccentFrequency: number;
   metronomeAccentDecay: number;
   metronomeAccentHarmonicCount: number;
@@ -48,6 +53,10 @@ export interface AppConfigContextValue {
   setMetronomeHarmonicCount: (count: number) => void;
 
   setBeatAccents: (accents: number[]) => void;
+  setBeatAccentLevels: (levels: BeatAccentLevel[]) => void;
+  setMetronomeSubdivision: (subdivision: MetronomeSubdivision) => void;
+  setMetronomePulseMode: (pulseMode: MetronomePulseMode) => void;
+  setMetronomeGrouping: (grouping: number[]) => void;
   setMetronomeAccentFrequency: (frequency: number) => void;
   setMetronomeAccentDecay: (decay: number) => void;
   setMetronomeAccentHarmonicCount: (count: number) => void;

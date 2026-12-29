@@ -164,7 +164,7 @@ export class AudioEngine {
   setVolume(volume: number): void {
     if (!this.audioContext || !this.gainNode) return;
 
-    this.gainNode.gain.setValueAtTime(volume, this.audioContext.currentTime);
+    this.gainNode.gain.setTargetAtTime(Math.max(0, volume), this.audioContext.currentTime, 0.015);
   }
 
   retain(audioKey: string): void {

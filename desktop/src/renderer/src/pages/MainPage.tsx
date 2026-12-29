@@ -1,4 +1,26 @@
-import { isValidBpm, isValidColor, isValidText, isValidVolume, TonalPadKey } from '@bgpads/shared';
+import {
+  BeatAccentLevel,
+  buildAccentLevelsFromGroups,
+  clampBpm,
+  deriveLegacyBeatAccents,
+  isValidBeatAccentLevels,
+  isValidBpm,
+  isValidColor,
+  isValidGrouping,
+  isValidMetronomeVolume,
+  isValidPulseMode,
+  isValidSubdivision,
+  isValidText,
+  isValidTimeSignature,
+  isValidVolume,
+  MetronomePulseMode,
+  MetronomeSubdivision,
+  nextAccentLevel,
+  parseTimeSignature,
+  RemoteTrack,
+  TonalPadKey,
+  tryParseTimeSignature
+} from '@bgpads/shared';
 import { AddPadFab } from '@renderer/components/AddPadFab';
 import { Loading } from '@renderer/components/Loading';
 import { usePlaybackActions } from '@renderer/hooks/usePlaybackActions';
@@ -29,12 +51,20 @@ export const MainPage = () => {
     updateConfig,
     timeSignature,
     metronomeColor,
+    metronomeVolume,
     beatAccents,
-    setBeatAccents
+    beatAccentLevels,
+    metronomeSubdivision,
+    metronomePulseMode,
+    metronomeGrouping,
+    setBeatAccentLevels
   } = useAppConfig();
 
   const activeTonalBankPathRef = useRef(tonalPadBankPath);
   activeTonalBankPathRef.current = tonalPadBankPath;
+
+  const latestTimeSignatureRef = useRef(timeSignature);
+  latestTimeSignatureRef.current = timeSignature;
 
   const { validation: tonalBankValidation, isValidating: isTonalBankValidating } =
     useTonalPadBank();
@@ -99,7 +129,10 @@ export const MainPage = () => {
     tonalPadBankPath
   });
 
+  const parsedMeter = useMemo(() => parseTimeSignature(timeSignature), [timeSignature]);
   const [currentBeat, setCurrentBeat] = useState(0);
+  const safeCurrentBeat = currentBeat % parsedMeter.numerator;
+
   const onBeat = useCallback((beat: number) => {
     setCurrentBeat(beat);
   }, []);
@@ -113,16 +146,135 @@ export const MainPage = () => {
     return { success: true };
   }, [metronome]);
 
+  const handleRemoteSetMetronomeBpm = useCallback(
+    (nextBpm: number): RemoteCommandExecutionResult => {
+      if (!isValidBpm(nextBpm)) {
+        return {
+          success: false,
+          code: 'INVALID_BPM',
+          message: 'Invalid BPM value'
+        };
+      }
+
+      void updateConfig({ bpm: clampBpm(nextBpm) });
+      return { success: true };
+    },
+    [updateConfig]
+  );
+
+  const handleRemoteSetMetronomeTimeSignature = useCallback(
+    (nextTimeSignature: string, grouping?: number[]): RemoteCommandExecutionResult => {
+      const parsed = tryParseTimeSignature(nextTimeSignature);
+      if (!parsed) {
+        return {
+          success: false,
+          code: 'INVALID_TIME_SIGNATURE',
+          message: 'Invalid time signature'
+        };
+      }
+
+      if (grouping !== undefined && !isValidGrouping(grouping, parsed.numerator)) {
+        return {
+          success: false,
+          code: 'INVALID_GROUPING',
+          message: 'Invalid beat grouping for time signature'
+        };
+      }
+
+      const nextGrouping = grouping ? [...grouping] : [...parsed.defaultGrouping];
+      const nextAccentLevels = buildAccentLevelsFromGroups(nextGrouping);
+
+      latestTimeSignatureRef.current = parsed.timeSignature;
+
+      void updateConfig({
+        timeSignature: parsed.timeSignature,
+        metronomeGrouping: nextGrouping,
+        beatAccentLevels: nextAccentLevels,
+        beatAccents: deriveLegacyBeatAccents(nextAccentLevels)
+      });
+
+      return { success: true };
+    },
+    [updateConfig]
+  );
+
+  const handleRemoteSetBeatAccentLevels = useCallback(
+    (nextAccentLevels: BeatAccentLevel[]): RemoteCommandExecutionResult => {
+      const currentMeter = parseTimeSignature(latestTimeSignatureRef.current);
+      if (!isValidBeatAccentLevels(nextAccentLevels, currentMeter.numerator)) {
+        return {
+          success: false,
+          code: 'INVALID_BEAT_ACCENTS',
+          message: 'Beat accent levels must match the current time signature'
+        };
+      }
+
+      const levelsCopy = [...nextAccentLevels];
+      void updateConfig({
+        beatAccentLevels: levelsCopy,
+        beatAccents: deriveLegacyBeatAccents(levelsCopy)
+      });
+
+      return { success: true };
+    },
+    [updateConfig]
+  );
+
+  const handleRemoteSetMetronomeSubdivision = useCallback(
+    (subdivision: MetronomeSubdivision): RemoteCommandExecutionResult => {
+      if (!isValidSubdivision(subdivision)) {
+        return {
+          success: false,
+          code: 'INVALID_SUBDIVISION',
+          message: 'Invalid metronome subdivision'
+        };
+      }
+
+      void updateConfig({ metronomeSubdivision: subdivision });
+      return { success: true };
+    },
+    [updateConfig]
+  );
+
+  const handleRemoteSetMetronomePulseMode = useCallback(
+    (pulseMode: MetronomePulseMode): RemoteCommandExecutionResult => {
+      if (!isValidPulseMode(pulseMode)) {
+        return {
+          success: false,
+          code: 'INVALID_PULSE_MODE',
+          message: 'Invalid metronome pulse mode'
+        };
+      }
+
+      void updateConfig({ metronomePulseMode: pulseMode });
+      return { success: true };
+    },
+    [updateConfig]
+  );
+
+  const handleRemoteSetMetronomeVolume = useCallback(
+    (volume: number): RemoteCommandExecutionResult => {
+      if (!isValidMetronomeVolume(volume)) {
+        return {
+          success: false,
+          code: 'INVALID_VOLUME',
+          message: 'Invalid metronome volume'
+        };
+      }
+
+      void updateConfig({ metronomeVolume: volume });
+      return { success: true };
+    },
+    [updateConfig]
+  );
+
   const handleRemoteStopPlayback = useCallback((): RemoteCommandExecutionResult => {
     stopPlayback();
     return { success: true };
   }, [stopPlayback]);
 
   const handleRemoteUpdateTrack = useCallback(
-    (
-      trackId: string,
-      changes: Pick<AudioTrack, 'name' | 'color' | 'volume' | 'bpm'>
-    ): RemoteCommandExecutionResult => {
+    (trackId: string, changes: Omit<RemoteTrack, 'id'>): RemoteCommandExecutionResult => {
       const track = tracks.find((item) => item.id === trackId);
       if (!track) {
         return {
@@ -138,7 +290,8 @@ export const MainPage = () => {
         !isValidText(name) ||
         !isValidColor(changes.color) ||
         !isValidVolume(changes.volume) ||
-        !isValidBpm(changes.bpm)
+        !isValidBpm(changes.bpm) ||
+        (changes.timeSignature !== undefined && !isValidTimeSignature(changes.timeSignature))
       ) {
         return {
           success: false,
@@ -152,7 +305,11 @@ export const MainPage = () => {
         name,
         color: changes.color,
         volume: changes.volume,
-        bpm: changes.bpm
+        bpm: changes.bpm,
+        timeSignature:
+          changes.timeSignature !== undefined
+            ? parseTimeSignature(changes.timeSignature).timeSignature
+            : track.timeSignature
       };
 
       updateTrack(updatedTrack);
@@ -165,6 +322,39 @@ export const MainPage = () => {
       return { success: true };
     },
     [tracks, updateTrack, isPlaying, applyTrackConfig, setVolume]
+  );
+
+  const handleRemoteSetTrackVolume = useCallback(
+    (trackId: string, volume: number): RemoteCommandExecutionResult => {
+      const track = tracks.find((item) => item.id === trackId);
+      if (!track) {
+        return {
+          success: false,
+          code: 'TRACK_NOT_FOUND',
+          message: 'Track not found'
+        };
+      }
+
+      if (!isValidVolume(volume)) {
+        return {
+          success: false,
+          code: 'INVALID_VOLUME',
+          message: 'Invalid track volume'
+        };
+      }
+
+      updateTrack({
+        ...track,
+        volume
+      });
+
+      if (isPlaying === trackId) {
+        setVolume(volume);
+      }
+
+      return { success: true };
+    },
+    [tracks, updateTrack, isPlaying, setVolume]
   );
 
   const handleRemoteReorderTracks = useCallback(
@@ -276,18 +466,30 @@ export const MainPage = () => {
 
     bpm,
     metronomePlaying: metronome.isPlaying,
-    currentBeat,
+    metronomeVolume,
+    currentBeat: safeCurrentBeat,
     timeSignature,
     beatAccents,
+    beatAccentLevels,
+    metronomeSubdivision,
+    metronomePulseMode,
+    metronomeGrouping,
 
     playbackProgress,
     currentTime,
     duration,
 
     toggleMetronome: handleRemoteToggleMetronome,
+    setMetronomeBpm: handleRemoteSetMetronomeBpm,
+    setMetronomeTimeSignature: handleRemoteSetMetronomeTimeSignature,
+    setMetronomeBeatAccentLevels: handleRemoteSetBeatAccentLevels,
+    setMetronomeSubdivision: handleRemoteSetMetronomeSubdivision,
+    setMetronomePulseMode: handleRemoteSetMetronomePulseMode,
+    setMetronomeVolume: handleRemoteSetMetronomeVolume,
     playTrack,
     stopPlayback: handleRemoteStopPlayback,
     updateRemoteTrack: handleRemoteUpdateTrack,
+    setRemoteTrackVolume: handleRemoteSetTrackVolume,
     reorderRemoteTracks: handleRemoteReorderTracks,
     deleteRemoteTrack: handleRemoteDeleteTrack,
     addRemoteTonalTrack: handleRemoteAddTonalTrack
@@ -363,12 +565,15 @@ export const MainPage = () => {
     enabled: !isRecordingShortcut
   });
 
-  const handleToggleAccent = (beatIndex: number) => {
-    const newAccents = beatAccents.includes(beatIndex)
-      ? beatAccents.filter((b) => b !== beatIndex)
-      : [...beatAccents, beatIndex];
-    setBeatAccents(newAccents);
-  };
+  const handleCycleAccent = useCallback(
+    (beatIndex: number) => {
+      if (beatIndex < 0 || beatIndex >= beatAccentLevels.length) return;
+      const nextLevels = [...beatAccentLevels];
+      nextLevels[beatIndex] = nextAccentLevel(nextLevels[beatIndex]);
+      setBeatAccentLevels(nextLevels);
+    },
+    [beatAccentLevels, setBeatAccentLevels]
+  );
 
   const handleContextMenu = (trackId: string, index: number, event: React.MouseEvent) => {
     event.preventDefault();
@@ -394,17 +599,21 @@ export const MainPage = () => {
   const activeTrack = tracks.find((t) => t.id === isPlaying);
   const fallbackTrack = tracks[0];
   const activeMetronomeColor = metronomeColor || activeTrack?.color || fallbackTrack?.color;
+  const contextMenuTrack = contextMenu ? tracks.find((t) => t.id === contextMenu.trackId) : null;
 
   return (
     <div className="app-container">
       <div style={{ flexShrink: 0 }}>
         <MetronomeIndicator
           isPlaying={metronome.isPlaying}
-          currentBeat={currentBeat}
+          currentBeat={safeCurrentBeat}
           activeColor={activeMetronomeColor}
-          beatsPerBar={parseInt(timeSignature.split('/')[0]) || 4}
-          accents={beatAccents}
-          onToggleAccent={handleToggleAccent}
+          timeSignature={timeSignature}
+          beatAccentLevels={beatAccentLevels}
+          grouping={metronomeGrouping}
+          subdivision={metronomeSubdivision}
+          pulseMode={metronomePulseMode}
+          onCycleAccent={handleCycleAccent}
         />
       </div>
 
@@ -438,9 +647,9 @@ export const MainPage = () => {
         ))}
       </main>
 
-      {contextMenu && (
+      {contextMenu && contextMenuTrack && (
         <ContextMenu
-          track={tracks.find((t) => t.id === contextMenu.trackId)!}
+          track={contextMenuTrack}
           index={contextMenu.index}
           position={contextMenu.position}
           isPlaying={isPlaying === contextMenu.trackId}

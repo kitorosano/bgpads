@@ -1,4 +1,11 @@
-import { MAX_TRACK_VOLUME, MIN_TRACK_VOLUME, TRACK_VOLUME_STEP_INCREMENT } from '@bgpads/shared';
+import {
+  DEFAULT_TIME_SIGNATURE,
+  MAX_TRACK_VOLUME,
+  MIN_TRACK_VOLUME,
+  parseTimeSignature,
+  TRACK_VOLUME_STEP_INCREMENT
+} from '@bgpads/shared';
+import { useAppConfig } from '@renderer/hooks/useAppConfig';
 import { useI18n } from '@renderer/hooks/useI18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -41,9 +48,21 @@ export const ContextMenu = ({
   onShortcutChange
 }: Props) => {
   const { t } = useI18n();
+  const {
+    timeSignature: activeTimeSignature,
+    metronomeGrouping,
+    setMetronomeGrouping
+  } = useAppConfig();
   const menuRef = useRef<HTMLDivElement>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [adjustedPosition, setAdjustedPosition] = useState(position);
+
+  const normalizedTrackTimeSignature = parseTimeSignature(
+    track.timeSignature || DEFAULT_TIME_SIGNATURE
+  ).timeSignature;
+  const normalizedActiveTimeSignature = parseTimeSignature(activeTimeSignature).timeSignature;
+  const canEditLiveGrouping =
+    isPlaying || normalizedTrackTimeSignature === normalizedActiveTimeSignature;
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -95,7 +114,7 @@ export const ContextMenu = ({
     const newPos = calculateMenuPosition(position, menuDimensions, windowDimensions);
 
     setAdjustedPosition(newPos);
-  }, [position]);
+  }, [position, normalizedTrackTimeSignature]);
 
   const handleClick = () => {
     setIsRecording(true);
@@ -119,7 +138,7 @@ export const ContextMenu = ({
     >
       <div className="context-menu-header">
         <span className="context-menu-title">{title}</span>
-        <button className="context-menu-close" onClick={onClose}>
+        <button type="button" className="context-menu-close" onClick={onClose}>
           &times;
         </button>
       </div>
@@ -184,6 +203,7 @@ export const ContextMenu = ({
         <div className="menu-group flex-1">
           <label className="menu-label">{t('key')}</label>
           <button
+            type="button"
             className={`key-record-btn ${isRecording ? 'recording' : ''}`}
             onClick={handleClick}
           >
@@ -193,6 +213,7 @@ export const ContextMenu = ({
         <div className="menu-group flex-2">
           <label className="menu-label">{t('source')}</label>
           <button
+            type="button"
             className="browse-btn"
             onClick={onChangeFile}
             title={customFilePath ?? ''}
@@ -208,27 +229,34 @@ export const ContextMenu = ({
           <label className="menu-label">{t('bpm')}</label>
           <BpmInput value={track.bpm} onChange={(newBpm) => onUpdate({ ...track, bpm: newBpm })} />
         </div>
-        <div className="menu-group flex-2">
+      </div>
+
+      <div className="menu-row">
+        <div className="menu-group flex-1">
           <label className="menu-label">{t('timeSignature')}</label>
-          <div className="time-sig-buttons">
+          <div className="time-sig-presets">
             {DEFAULT_METRONOME_TIME_SIGNATURES.map((ts) => (
               <button
                 key={ts}
-                className={`time-sig-btn ${track.timeSignature === ts ? 'active' : ''}`}
+                type="button"
+                className={`time-sig-btn ${normalizedTrackTimeSignature === ts ? 'active' : ''}`}
                 onClick={() => onUpdate({ ...track, timeSignature: ts })}
               >
                 {ts}
               </button>
             ))}
-            <CustomTimeSignatureInput
-              value={track.timeSignature || '4/4'}
-              onChange={(newTs) => onUpdate({ ...track, timeSignature: newTs })}
-            />
           </div>
+          <CustomTimeSignatureInput
+            value={normalizedTrackTimeSignature}
+            onChange={(newTs) => onUpdate({ ...track, timeSignature: newTs })}
+            grouping={canEditLiveGrouping ? metronomeGrouping : undefined}
+            onGroupingChange={canEditLiveGrouping ? setMetronomeGrouping : undefined}
+          />
         </div>
       </div>
 
       <button
+        type="button"
         className={isTrackActive ? 'stop-pad-btn' : 'delete-pad-btn'}
         onClick={isPlaying ? onStop : onRemove}
         disabled={isFadingOut}
