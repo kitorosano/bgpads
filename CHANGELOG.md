@@ -15,6 +15,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [4.2.0] - 2026-12-29
+
+Implementación de **Etapa 10 — Guía e información de Control Remoto** (`Ayuda` / `Help`).
+
+### Agregado
+- **desktop**: nueva pantalla `RemoteGuidePage` (ES/EN, tema claro/oscuro) accesible desde el menú superior **Ayuda → Guía de Control Remoto**, la barra de subpáginas y el botón **Guía** en Control Remoto. Incluye resumen de los 3 modos (**Misma red Wi-Fi**, **Desde Internet WSS**, **Tailscale VPN**), pasos de instalación PWA en iOS/Android con nota de origen HTTPS vs HTTP y acordeón de solución de problemas frecuentes.
+
+### Cambiado
+- **docs**: **Etapa 10** marcada como completada y **Etapa 9** (Servidor Relay propio) bajada a prioridad `P4 · Muy baja` en `ROADMAP.md`.
+
+---
+
 ## [4.1.3] - 2026-12-29
 
 ### Agregado

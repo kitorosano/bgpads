@@ -197,7 +197,7 @@ const remoteCommandBridge = createRemoteCommandBridge({
 });
 
 const navigateMainWindow = (
-  channel: 'menu-open-remote' | 'menu-open-settings' | 'menu-open-about'
+  channel: 'menu-open-remote' | 'menu-open-remote-guide' | 'menu-open-settings' | 'menu-open-about'
 ) => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) {
@@ -254,6 +254,11 @@ const setMenu = (language: Language) => {
     {
       label: t.help,
       submenu: [
+        {
+          label: t.remoteGuide,
+          click: () => navigateMainWindow('menu-open-remote-guide')
+        },
+        { type: 'separator' },
         {
           label: t.about,
           click: () => navigateMainWindow('menu-open-about')

@@ -1,7 +1,7 @@
 import { useI18n } from '@renderer/hooks/useI18n';
 import type { CSSProperties, ReactNode } from 'react';
 
-export type DesktopSubView = 'settings' | 'remote' | 'about';
+export type DesktopSubView = 'settings' | 'remote' | 'remote-guide' | 'about';
 
 export interface LivePlaybackStatus {
   playingTrackName: string | null;
@@ -70,6 +70,14 @@ export const SubpageShell = ({
             onClick={() => onSelectView('remote')}
           >
             {t('remoteControl')}
+          </button>
+          <button
+            type="button"
+            className={`subpage-nav-tab ${activeView === 'remote-guide' ? 'active' : ''}`}
+            aria-current={activeView === 'remote-guide' ? 'page' : undefined}
+            onClick={() => onSelectView('remote-guide')}
+          >
+            {t('remoteGuideNav')}
           </button>
           <button
             type="button"

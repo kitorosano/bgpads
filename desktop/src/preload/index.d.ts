@@ -59,6 +59,7 @@ declare global {
       onMenuClearPads: (callback: () => void) => () => void;
       onMenuOpenSettings: (callback: () => void) => () => void;
       onMenuOpenRemote: (callback: () => void) => () => void;
+      onMenuOpenRemoteGuide: (callback: () => void) => () => void;
       onMenuOpenAbout: (callback: () => void) => () => void;
 
       onMenuExportTracks: (callback: () => void) => () => void;
