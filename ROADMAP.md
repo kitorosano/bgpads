@@ -19,8 +19,8 @@ Registro vivo y numerado de etapas implementadas, planificadas y futuras del mon
 | 6 | Expansión, seguridad LAN, PWA y distribución | `v3.0.0` | ✅ Completada | P3 · Baja |
 | 7 | Estabilización, portabilidad y audio hot-plug | `v3.1.0` | ✅ Completada | P1 · Alta |
 | 8 | Control Remoto vía Internet (WSS Relay) | `v4.0.0 – v4.1.3` | ✅ Completada | P1 · Alta |
-| 9 | Servidor Relay propio y opciones avanzadas | `v4.x+` | 🟡 Planificada | P3 · Baja |
-| 10 | Guía e información de Control Remoto | `v4.x+` | 🟡 Planificada | P3 · Baja |
+| 9 | Servidor Relay propio y opciones avanzadas | `v4.x+` | 🟡 Planificada | P4 · Muy baja |
+| 10 | Guía e información de Control Remoto | `v4.2.0` | ✅ Completada | P3 · Baja |
 
 ---
 
@@ -410,7 +410,7 @@ relay/
 
 ## Etapa 9 — Servidor Relay propio y opciones avanzadas
 
-> **Estado:** 🟡 Planificada · **Versión objetivo:** `v4.x+` · **Prioridad:** P3 · Baja
+> **Estado:** 🟡 Planificada · **Versión objetivo:** `v4.x+` · **Prioridad:** P4 · Muy baja
 > Permite configurar opcionalmente un servidor WSS Relay y URL de app remota propios para escenarios de self-hosting sin afectar los defaults de `kebu.dev`.
 
 ### 9.1 Configuración avanzada opcional (self-hosting)
@@ -421,12 +421,12 @@ relay/
 
 ## Etapa 10 — Guía e información de Control Remoto
 
-> **Estado:** 🟡 Planificada · **Versión objetivo:** `v4.x+` · **Prioridad:** P3 · Baja
-> Centraliza las explicaciones técnicas y guías de uso de Control Remoto (Wi-Fi LAN, Internet WSS cifrado, Tailscale, PWA e troubleshooting) en una pantalla dedicada para mantener limpia la vista principal de conexión.
+> **Estado:** ✅ Completada · **Versión:** `v4.2.0` · **Prioridad:** P3 · Baja
+> Centraliza las explicaciones técnicas y guías de uso de Control Remoto (Wi-Fi LAN, Internet WSS cifrado, Tailscale, PWA y solución de problemas) en una pantalla dedicada para mantener limpia la vista principal de conexión.
 
 ### 10.1 Pantalla de guía accesible desde el menú `Ayuda` / `Help`
-- [ ] Agregar opción **"Guía de Control Remoto"** en el menú superior `Ayuda` (`Help`) de Desktop (`desktop/src/main/index.ts`, `preload`, `App.tsx`).
-- [ ] Documentar cómo funciona cada modo (**Misma red Wi-Fi**, **Desde Internet** con relay WSS cifrado sin abrir puertos, **Tailscale VPN**), comportamiento de PWA instalada en iOS/Android y solución de problemas comunes (mDNS `.local`, firewall, código de 6 dígitos).
+- [x] Agregar opción **"Guía de Control Remoto"** en el menú superior `Ayuda` (`Help`) de Desktop (`desktop/src/main/index.ts`, `preload`, `SubpageShell.tsx`, `App.tsx` y acceso directo en `RemoteConnectionPage.tsx`).
+- [x] Documentar cómo funciona cada modo (**Misma red Wi-Fi**, **Desde Internet** con relay WSS cifrado sin abrir puertos, **Tailscale VPN**), comportamiento de PWA instalada en iOS/Android y solución de problemas comunes (mDNS `.local`, firewall, código de 6 dígitos, auto-apagado `5 min` y revocación de dispositivos).
 
 ---
 

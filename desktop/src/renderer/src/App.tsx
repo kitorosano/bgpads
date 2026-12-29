@@ -3,6 +3,7 @@ import { DesktopSubView, LivePlaybackStatus, SubpageShell } from './components/S
 import { AboutPage } from './pages/AboutPage';
 import { MainPage } from './pages/MainPage';
 import { RemoteConnectionPage } from './pages/RemoteConnectionPage';
+import { RemoteGuidePage } from './pages/RemoteGuidePage';
 import { SettingsPage, SettingsTab } from './pages/SettingsPage';
 
 type AppView = 'pads' | DesktopSubView;
@@ -46,6 +47,11 @@ function App(): React.JSX.Element {
       setActiveView('remote');
     });
 
+    const removeOpenRemoteGuide = window.api.onMenuOpenRemoteGuide(() => {
+      setIsRecordingSettingsShortcut(false);
+      setActiveView('remote-guide');
+    });
+
     const removeOpenAbout = window.api.onMenuOpenAbout(() => {
       setIsRecordingSettingsShortcut(false);
       setActiveView('about');
@@ -69,6 +75,7 @@ function App(): React.JSX.Element {
     return () => {
       removeOpenSettings();
       removeOpenRemote();
+      removeOpenRemoteGuide();
       removeOpenAbout();
       removeAddAudio();
       removeClearPads();
@@ -123,7 +130,12 @@ function App(): React.JSX.Element {
               onShortcutRecordingChange={setIsRecordingSettingsShortcut}
             />
           )}
-          {activeView === 'remote' && <RemoteConnectionPage />}
+          {activeView === 'remote' && (
+            <RemoteConnectionPage onOpenGuide={() => handleSelectSubView('remote-guide')} />
+          )}
+          {activeView === 'remote-guide' && (
+            <RemoteGuidePage onOpenRemote={() => handleSelectSubView('remote')} />
+          )}
           {activeView === 'about' && <AboutPage />}
         </SubpageShell>
       )}

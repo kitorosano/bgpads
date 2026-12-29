@@ -103,6 +103,11 @@ const api = {
     ipcRenderer.on('menu-open-remote', subscription);
     return () => ipcRenderer.removeListener('menu-open-remote', subscription);
   },
+  onMenuOpenRemoteGuide: (callback: () => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent) => callback();
+    ipcRenderer.on('menu-open-remote-guide', subscription);
+    return () => ipcRenderer.removeListener('menu-open-remote-guide', subscription);
+  },
   onMenuOpenAbout: (callback: () => void) => {
     const subscription = (_event: Electron.IpcRendererEvent) => callback();
     ipcRenderer.on('menu-open-about', subscription);

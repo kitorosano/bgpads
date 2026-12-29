@@ -241,6 +241,64 @@ export const translations = {
     remoteRelayHint:
       'El Relay solo reenvía mensajes cifrados (WSS). Wi-Fi (LAN) y Tailscale siguen funcionando sin Internet.',
 
+    // Remote Guide (Help)
+    remoteGuide: 'Guía de Control Remoto',
+    remoteGuideNav: 'Guía',
+    remoteOpenGuide: 'Guía',
+    remoteGuideTitle: 'Guía de Control Remoto',
+    remoteGuideSubtitle:
+      'Cómo funciona cada modo de conexión, instalación como app y solución de problemas.',
+    remoteGuideOpenRemote: 'Ir a Control Remoto',
+    remoteGuideModesTitle: 'Modos de conexión',
+    remoteGuideWifiBadge: 'Sin Internet',
+    remoteGuideWifiTitle: 'Misma red (Wi-Fi / LAN)',
+    remoteGuideWifiBody:
+      'Conexión directa y de menor latencia entre tu equipo y tu teléfono o computadora en la misma red local (puerto 17891).',
+    remoteGuideWifiPoint1: 'iOS / macOS usa direcciones .local (Bonjour/mDNS).',
+    remoteGuideWifiPoint2: 'Android / Windows usa la IPv4 directa para mayor estabilidad.',
+    remoteGuideWifiPoint3: 'PIN opcional de seguridad para proteger la red local.',
+    remoteGuideRelayBadge: 'Cifrado WSS',
+    remoteGuideRelayTitle: 'Desde Internet (WSS Relay)',
+    remoteGuideRelayBody:
+      'Controla BGPads desde datos móviles u otra red a través de bgpads.kebu.dev y relay.kebu.dev sin abrir puertos en el router.',
+    remoteGuideRelayPoint1:
+      'El Relay solo reenvía mensajes cifrados: no procesa audio ni guarda el estado de tus pads.',
+    remoteGuideRelayPoint2:
+      'Emparejamiento por QR o código de 6 dígitos (expira a los 120 s y es de un solo uso).',
+    remoteGuideRelayPoint3:
+      'Se apaga automáticamente tras 5 min sin dispositivos conectados ni código vigente.',
+    remoteGuideTailscaleBadge: 'VPN privada',
+    remoteGuideTailscaleTitle: 'Tailscale (VPN)',
+    remoteGuideTailscaleBody:
+      'Acceso directo cifrado sobre tu red privada Tailscale (100.64.0.0/10) sin abrir puertos públicos.',
+    remoteGuideTailscalePoint1: 'Ambos dispositivos deben estar conectados a la misma tailnet.',
+    remoteGuideTailscalePoint2: 'No solicita PIN adicional porque la VPN ya autentica cada equipo.',
+    remoteGuidePwaTitle: 'Instalar como app (PWA)',
+    remoteGuidePwaIosTitle: 'Safari en iOS / iPadOS',
+    remoteGuidePwaIosSteps:
+      'Abrí https://bgpads.kebu.dev en Safari → tocá Compartir → Agregar a pantalla de inicio.',
+    remoteGuidePwaAndroidTitle: 'Chrome en Android',
+    remoteGuidePwaAndroidSteps:
+      'Abrí https://bgpads.kebu.dev en Chrome → menú (⋮) → Instalar app o Agregar a pantalla principal.',
+    remoteGuidePwaNote:
+      'Nota: la app instalada opera en https://bgpads.kebu.dev (modo Internet). Si cambiás al modo local http://, se abrirá en el navegador fuera del modo pantalla completa.',
+    remoteGuideFaqTitle: 'Solución de problemas frecuentes',
+    remoteGuideFaqMdnsQ: 'La dirección .local no abre en iOS o macOS',
+    remoteGuideFaqMdnsA:
+      'Algunos routers de iglesia o públicos bloquean tráfico mDNS. Usá la IP directa que figura en la nota informativa debajo del botón Copiar URL.',
+    remoteGuideFaqFirewallQ: 'No logra conectar en la misma red Wi-Fi',
+    remoteGuideFaqFirewallA:
+      'Confirmá que ambos dispositivos estén en la misma red (sin aislamiento de clientes / red invitados) y permití el puerto 17891 en el Firewall de Windows (perfil Privado).',
+    remoteGuideFaqCodeQ: 'El código de 6 dígitos expiró o fue rechazado',
+    remoteGuideFaqCodeA:
+      'Cada código dura 120 segundos, es de un solo uso y tiene límite de intentos para evitar accesos no autorizados. Pulsá Renovar código en Control Remoto.',
+    remoteGuideFaqIdleQ: 'El modo "Desde Internet" se desactivó solo',
+    remoteGuideFaqIdleA:
+      'Para no mantener conexiones abiertas sin uso, BGPads desactiva el Relay tras 5 minutos sin dispositivos conectados ni código activo. Volvé a activar el interruptor cuando lo necesites.',
+    remoteGuideFaqRevokeQ: '¿Cómo desconecto o revoco un dispositivo?',
+    remoteGuideFaqRevokeA:
+      'En Control Remoto → Dispositivos conectados podés ver si cada cliente está por LAN o Relay y pulsar Desconectar o Revocar en cualquier momento.',
+
     // Missing Files Relocation
     missingFilesTitle: 'Archivos de audio faltantes',
     missingFilesStartupDesc:
@@ -512,6 +570,64 @@ export const translations = {
       'Connect to the Relay and click "Generate code" to pair your phone.',
     remoteRelayHint:
       'The Relay only brokers encrypted messages (WSS). Wi-Fi (LAN) and Tailscale remain fully offline.',
+
+    // Remote Guide (Help)
+    remoteGuide: 'Remote Control Guide',
+    remoteGuideNav: 'Guide',
+    remoteOpenGuide: 'Guide',
+    remoteGuideTitle: 'Remote Control Guide',
+    remoteGuideSubtitle:
+      'How each connection mode works, installing the mobile app, and troubleshooting.',
+    remoteGuideOpenRemote: 'Open Remote Control',
+    remoteGuideModesTitle: 'Connection modes',
+    remoteGuideWifiBadge: 'Offline',
+    remoteGuideWifiTitle: 'Same Wi-Fi (LAN)',
+    remoteGuideWifiBody:
+      'Direct, lowest-latency connection between your computer and your phone or desktop on the same local network (port 17891).',
+    remoteGuideWifiPoint1: 'iOS / macOS resolves .local addresses (Bonjour/mDNS).',
+    remoteGuideWifiPoint2: 'Android / Windows uses the direct IPv4 for better reliability.',
+    remoteGuideWifiPoint3: 'Optional PIN protection on your local network.',
+    remoteGuideRelayBadge: 'Encrypted WSS',
+    remoteGuideRelayTitle: 'Over Internet (WSS Relay)',
+    remoteGuideRelayBody:
+      'Control BGPads from cellular data or another network via bgpads.kebu.dev and relay.kebu.dev without port forwarding.',
+    remoteGuideRelayPoint1:
+      'The Relay only forwards encrypted messages: it never processes audio or stores pad state.',
+    remoteGuideRelayPoint2:
+      'Pair via QR or a 6-digit code (expires in 120 s and is single-use).',
+    remoteGuideRelayPoint3:
+      'Automatically shuts off after 5 min with no connected devices or active code.',
+    remoteGuideTailscaleBadge: 'Private VPN',
+    remoteGuideTailscaleTitle: 'Tailscale (VPN)',
+    remoteGuideTailscaleBody:
+      'Direct encrypted access over your private Tailscale network (100.64.0.0/10) with no public ports.',
+    remoteGuideTailscalePoint1: 'Both devices must be connected to the same tailnet.',
+    remoteGuideTailscalePoint2: 'No extra PIN required since the VPN already authenticates devices.',
+    remoteGuidePwaTitle: 'Install as an app (PWA)',
+    remoteGuidePwaIosTitle: 'Safari on iOS / iPadOS',
+    remoteGuidePwaIosSteps:
+      'Open https://bgpads.kebu.dev in Safari → tap Share → Add to Home Screen.',
+    remoteGuidePwaAndroidTitle: 'Chrome on Android',
+    remoteGuidePwaAndroidSteps:
+      'Open https://bgpads.kebu.dev in Chrome → menu (⋮) → Install app or Add to Home screen.',
+    remoteGuidePwaNote:
+      'Note: the installed app runs on https://bgpads.kebu.dev (Internet mode). Switching to local http:// mode opens in your browser outside standalone mode.',
+    remoteGuideFaqTitle: 'Troubleshooting',
+    remoteGuideFaqMdnsQ: 'The .local address does not open on iOS or macOS',
+    remoteGuideFaqMdnsA:
+      'Some church or public routers block mDNS traffic. Use the direct IP shown in the note under the Copy URL button.',
+    remoteGuideFaqFirewallQ: 'Cannot connect on the same Wi-Fi network',
+    remoteGuideFaqFirewallA:
+      'Verify both devices are on the same network (no client isolation / guest Wi-Fi) and allow port 17891 in Windows Firewall (Private profile).',
+    remoteGuideFaqCodeQ: 'The 6-digit code expired or was rejected',
+    remoteGuideFaqCodeA:
+      'Each code lasts 120 seconds, is single-use, and is rate-limited against repeated guesses. Click Renew code in Remote Control.',
+    remoteGuideFaqIdleQ: '"Over Internet" turned itself off',
+    remoteGuideFaqIdleA:
+      'To avoid keeping unused connections open, BGPads disables the Relay after 5 minutes with no connected devices or active code. Toggle it back on whenever you need it.',
+    remoteGuideFaqRevokeQ: 'How do I disconnect or revoke a device?',
+    remoteGuideFaqRevokeA:
+      'Under Remote Control → Connected Devices you can see whether each client uses LAN or Relay and click Disconnect or Revoke at any time.',
 
     // Missing Files Relocation
     missingFilesTitle: 'Missing Audio Files',

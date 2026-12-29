@@ -183,7 +183,11 @@ const copyTextToClipboard = async (text: string): Promise<boolean> => {
   }
 };
 
-export const RemoteConnectionPage = () => {
+interface RemoteConnectionPageProps {
+  onOpenGuide?: () => void;
+}
+
+export const RemoteConnectionPage = ({ onOpenGuide }: RemoteConnectionPageProps = {}) => {
   const { t } = useI18n();
   const initialStoredNetwork = useRef<NetworkMode | null>(readStoredNetwork());
 
@@ -536,31 +540,58 @@ export const RemoteConnectionPage = () => {
             <p className="remote-page__subtitle">{t('remoteSubtitle')}</p>
           </div>
 
-          <button
-            type="button"
-            className="remote-page__btn remote-page__btn--ghost"
-            onClick={() => loadConnectionOptions(false)}
-            disabled={isLoading || isRefreshing}
-          >
-            <svg
-              className={`remote-page__refresh-icon${
-                isRefreshing ? ' remote-page__refresh-icon--spinning' : ''
-              }`}
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          <div className="remote-page__actions">
+            {onOpenGuide && (
+              <button
+                type="button"
+                className="remote-page__btn remote-page__btn--ghost"
+                onClick={onOpenGuide}
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <span>{t('remoteOpenGuide')}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="remote-page__btn remote-page__btn--ghost"
+              onClick={() => loadConnectionOptions(false)}
+              disabled={isLoading || isRefreshing}
             >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <polyline points="21 3 21 9 15 9" />
-            </svg>
-            <span>{isRefreshing ? t('remoteRefreshing') : t('remoteRefresh')}</span>
-          </button>
+              <svg
+                className={`remote-page__refresh-icon${
+                  isRefreshing ? ' remote-page__refresh-icon--spinning' : ''
+                }`}
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+              <span>{isRefreshing ? t('remoteRefreshing') : t('remoteRefresh')}</span>
+            </button>
+          </div>
         </header>
 
         <section className="remote-page__controls-panel" aria-label={t('remoteTitle')}>
