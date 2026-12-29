@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatRelayPairingCode,
   getUtf8ByteLength,
   isRelayDesktopToRelayMessage,
   isRelayErrorPayload,
@@ -13,6 +14,8 @@ import {
   parseRelayToDesktopMessage,
   parseRelayToMobileMessage,
   RELAY_CLOSE_CODES,
+  RELAY_DEFAULT_REMOTE_APP_URL,
+  RELAY_DEFAULT_URL,
   RELAY_HEARTBEAT_INTERVAL_MS,
   RELAY_HEARTBEAT_TIMEOUT_MS,
   RELAY_MAX_PAYLOAD_BYTES,
@@ -94,16 +97,18 @@ const validError = {
   message: 'Pairing code expired'
 };
 
-const validCode = '2345ABCD';
+const validCode = '482913';
 
 describe('relay constants & transport type', () => {
   it('exports expected constants and close codes', () => {
+    expect(RELAY_DEFAULT_URL).toBe('wss://relay.kebu.dev');
+    expect(RELAY_DEFAULT_REMOTE_APP_URL).toBe('https://bgpads.kebu.dev');
     expect(RELAY_PAIRING_CODE_TTL_MS).toBe(120_000);
     expect(RELAY_MAX_PAYLOAD_BYTES).toBe(65_536);
     expect(RELAY_HEARTBEAT_INTERVAL_MS).toBe(25_000);
     expect(RELAY_HEARTBEAT_TIMEOUT_MS).toBe(10_000);
-    expect(RELAY_PAIRING_CODE_LENGTH).toBe(8);
-    expect(RELAY_PAIRING_CODE_ALPHABET).toBe('23456789ABCDEFGHJKLMNPQRSTUVWXYZ');
+    expect(RELAY_PAIRING_CODE_LENGTH).toBe(6);
+    expect(RELAY_PAIRING_CODE_ALPHABET).toBe('0123456789');
     expect(RELAY_CLOSE_CODES).toEqual({
       SESSION_REVOKED: 4001,
       AUTH_FAILED: 4002,
@@ -134,18 +139,23 @@ describe('relay constants & transport type', () => {
 });
 
 describe('relay helpers', () => {
-  it('validates pairing codes against alphabet and length', () => {
-    expect(isValidRelayPairingCode('23456789')).toBe(true);
-    expect(isValidRelayPairingCode('ABCD2345')).toBe(true);
-    expect(isValidRelayPairingCode('WXYZ9876')).toBe(true);
+  it('validates pairing codes against 6 numeric digits and formats them for display', () => {
+    expect(isValidRelayPairingCode('482913')).toBe(true);
+    expect(isValidRelayPairingCode('000000')).toBe(true);
+    expect(isValidRelayPairingCode('999999')).toBe(true);
 
-    expect(isValidRelayPairingCode('2345678')).toBe(false);
-    expect(isValidRelayPairingCode('23456789A')).toBe(false);
-    expect(isValidRelayPairingCode('abcd2345')).toBe(false);
-    expect(isValidRelayPairingCode('01IO2345')).toBe(false); // excluded ambiguous chars
+    expect(isValidRelayPairingCode('12345')).toBe(false);
+    expect(isValidRelayPairingCode('1234567')).toBe(false);
+    expect(isValidRelayPairingCode('ABCDEF')).toBe(false);
+    expect(isValidRelayPairingCode('482 913')).toBe(false);
+    expect(isValidRelayPairingCode('2345ABCD')).toBe(false);
     expect(isValidRelayPairingCode('')).toBe(false);
     expect(isValidRelayPairingCode(null)).toBe(false);
-    expect(isValidRelayPairingCode(12345678)).toBe(false);
+    expect(isValidRelayPairingCode(482913)).toBe(false);
+
+    expect(formatRelayPairingCode('482913')).toBe('482 913');
+    expect(formatRelayPairingCode('000000')).toBe('000 000');
+    expect(formatRelayPairingCode('1234')).toBe('1234');
   });
 
   it('computes UTF-8 byte lengths accurately including multibyte chars', () => {
@@ -349,7 +359,8 @@ describe('Mobile -> Relay messages', () => {
     { type: 'relay.state', state: validState },
     { type: 'relay.pair.claim' },
     { type: 'relay.pair.claim', code: '01IO01IO' },
-    { type: 'relay.pair.claim', code: validCode.toLowerCase() },
+    { type: 'relay.pair.claim', code: '48291A' },
+    { type: 'relay.pair.claim', code: '48291' },
     { type: 'relay.pair.claim', code: validCode, sessionId: 'spoof' },
     { type: 'relay.session.resume', sessionId: 'sess-1' },
     { type: 'relay.session.resume', sessionToken: 'tok-abc' },

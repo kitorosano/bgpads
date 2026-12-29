@@ -55,28 +55,11 @@ const writeLastHost = (host: string): void => {
   }
 };
 
-const readLastRelayUrl = (): string => {
-  try {
-    return localStorage.getItem(LAST_RELAY_URL_STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-};
-
 const writeLastRelayUrl = (url: string): void => {
   try {
     localStorage.setItem(LAST_RELAY_URL_STORAGE_KEY, url);
   } catch {
     // Ignore storage access errors in restricted browsing contexts.
-  }
-};
-
-const readStoredMode = (): TransportMode | null => {
-  try {
-    const value = localStorage.getItem(TRANSPORT_MODE_STORAGE_KEY);
-    return value === 'local' || value === 'relay' ? value : null;
-  } catch {
-    return null;
   }
 };
 
@@ -92,19 +75,12 @@ const resolveInitialMode = (): TransportMode => {
   const initialParams = readInitialRelayParams();
   if (initialParams.hadRelayParams) return 'relay';
   if (isHttpsNonLocalContext()) return 'relay';
-  return readStoredMode() ?? 'local';
+  return 'local';
 };
 
 const resolveInitialRelayUrl = (): string => {
   const initialParams = readInitialRelayParams();
   if (initialParams.relayUrl) return initialParams.relayUrl;
-
-  const stored = readLastRelayUrl().trim();
-  if (stored) {
-    const normalized = normalizeRelayUrl(stored);
-    if (normalized.ok) return normalized.url;
-  }
-
   return getDefaultRelayUrl();
 };
 

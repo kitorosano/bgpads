@@ -10,12 +10,17 @@ import {
 } from './remoteValidation.js';
 import { isValidNumber, isValidObject, isValidText } from './validation.js';
 
+export const RELAY_DEFAULT_URL = 'wss://relay.kebu.dev';
+export const RELAY_DEFAULT_REMOTE_APP_URL = 'https://bgpads.kebu.dev';
 export const RELAY_PAIRING_CODE_TTL_MS = 120_000;
 export const RELAY_MAX_PAYLOAD_BYTES = 65_536;
 export const RELAY_HEARTBEAT_INTERVAL_MS = 25_000;
 export const RELAY_HEARTBEAT_TIMEOUT_MS = 10_000;
-export const RELAY_PAIRING_CODE_LENGTH = 8;
-export const RELAY_PAIRING_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const RELAY_PAIRING_CODE_LENGTH = 6;
+export const RELAY_PAIRING_CODE_ALPHABET = '0123456789';
+
+export const formatRelayPairingCode = (code: string): string =>
+  code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
 
 export const RELAY_CLOSE_CODES = {
   SESSION_REVOKED: 4001,

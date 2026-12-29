@@ -80,6 +80,7 @@ const baseConfig = (overrides: Partial<RelayConfig> = {}): RelayConfig => ({
   heartbeatTimeoutMs: 10_000,
   pairingCodeTtlMs: 120_000,
   pairingMaxAttempts: 5,
+  pairingGlobalMaxAttempts: 25,
   maxMessagesPerSec: 30,
   maxMessageBurst: 60,
   maxPairAttemptsPerMin: 20,
@@ -197,6 +198,7 @@ const pairDesktopAndMobile = async (
   desktop.ws.send(serializeRelayDesktopToRelayMessage({ type: 'relay.pair.request' }));
   const pairCodeMsg = await desktop.waitFor((m) => m.type === 'relay.pair.code');
   if (pairCodeMsg.type !== 'relay.pair.code') throw new Error('Expected pair code');
+  expect(pairCodeMsg.code).toMatch(/^\d{6}$/);
 
   const mobile = await openMobile(url);
   mobile.ws.send(
@@ -396,7 +398,7 @@ describe('@bgpads/relay server', () => {
 
     for (let i = 0; i < 3; i += 1) {
       attacker.ws.send(
-        serializeRelayMobileToRelayMessage({ type: 'relay.pair.claim', code: '22222222' })
+        serializeRelayMobileToRelayMessage({ type: 'relay.pair.claim', code: '222222' })
       );
       await attacker.waitFor(
         (m) => m.type === 'relay.pair.error' && attacker.messages.length === i + 1
@@ -408,6 +410,53 @@ describe('@bgpads/relay server', () => {
       serializeRelayMobileToRelayMessage({ type: 'relay.pair.claim', code: codeMsg.code })
     );
     const locked = await attacker.waitFor(() => attacker.messages.length === 4);
+    expect(locked).toEqual({
+      type: 'relay.pair.error',
+      error: { code: 'TOO_MANY_ATTEMPTS', message: expect.any(String) }
+    });
+  });
+
+  it('blocks distributed brute-force pairing guesses via global cap across IPs', async () => {
+    const { info } = await startServer({
+      trustProxy: true,
+      pairingMaxAttempts: 5,
+      pairingGlobalMaxAttempts: 4,
+      maxPairAttemptsPerMin: 20
+    });
+    const desktop = await openDesktop(info.url);
+    openClients.push(desktop);
+
+    desktop.ws.send(serializeRelayDesktopToRelayMessage({ type: 'relay.desktop.auth' }));
+    await desktop.waitFor((m) => m.type === 'relay.desktop.auth.ok');
+    desktop.ws.send(serializeRelayDesktopToRelayMessage({ type: 'relay.pair.request' }));
+    const codeMsg = await desktop.waitFor((m) => m.type === 'relay.pair.code');
+    if (codeMsg.type !== 'relay.pair.code') throw new Error('Expected code');
+
+    const wrongCode = codeMsg.code === '111111' ? '222222' : '111111';
+
+    for (let i = 0; i < 4; i += 1) {
+      const attacker = await openMobile(info.url, {
+        headers: { 'x-forwarded-for': `203.0.113.${i + 10}` }
+      });
+      openClients.push(attacker);
+      attacker.ws.send(
+        serializeRelayMobileToRelayMessage({ type: 'relay.pair.claim', code: wrongCode })
+      );
+      const err = await attacker.waitFor((m) => m.type === 'relay.pair.error');
+      expect(err).toEqual({
+        type: 'relay.pair.error',
+        error: { code: 'CODE_INVALID', message: expect.any(String) }
+      });
+    }
+
+    const fifthIp = await openMobile(info.url, {
+      headers: { 'x-forwarded-for': '203.0.113.99' }
+    });
+    openClients.push(fifthIp);
+    fifthIp.ws.send(
+      serializeRelayMobileToRelayMessage({ type: 'relay.pair.claim', code: codeMsg.code })
+    );
+    const locked = await fifthIp.waitFor((m) => m.type === 'relay.pair.error');
     expect(locked).toEqual({
       type: 'relay.pair.error',
       error: { code: 'TOO_MANY_ATTEMPTS', message: expect.any(String) }

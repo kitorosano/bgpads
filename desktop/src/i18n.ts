@@ -138,9 +138,9 @@ export const translations = {
     remoteDeviceIos: 'iOS',
     remoteDeviceAndroid: 'Android',
     remoteNetworkLabel: 'Red',
-    remoteNetworkWifi: 'Wi-Fi (LAN)',
-    remoteNetworkTailscale: 'Tailscale',
-    remoteNetworkRelay: 'Internet (Relay)',
+    remoteNetworkWifi: 'Misma red (Wi-Fi)',
+    remoteNetworkTailscale: 'Tailscale (VPN)',
+    remoteNetworkRelay: 'Desde Internet',
     remoteStatusAvailable: 'Disponible',
     remoteStatusUnavailable: 'No disponible',
     remoteScanQr: 'Escanea el código QR con la cámara de tu teléfono o abre la dirección.',
@@ -154,13 +154,9 @@ export const translations = {
     remoteUseDirectIp: 'Usar IP directa',
     remoteUseMdns: 'Usar .local',
     remoteHintIosWifi:
-      'iOS resuelve direcciones .local de forma nativa en Safari. Si el router bloquea mDNS, usa la IP directa.',
-    remoteHintIosWifiFallback:
-      'Mostrando IPv4 directa como alternativa. Útil si el router bloquea tráfico mDNS (.local).',
+      'iOS usa .local de forma nativa en Safari. Si tu router bloquea mDNS, abre {altUrl}.',
     remoteHintAndroidWifi:
-      'Los navegadores en Android suelen no resolver .local de forma fiable; se recomienda usar la IPv4 directa.',
-    remoteHintAndroidWifiFallback:
-      'Mostrando dirección .local opcional. Si no abre en Android, vuelve a la IP directa.',
+      'Android usa la IP directa para mayor estabilidad. Alternativa: {altUrl}.',
     remoteHintTailscale:
       'Asegúrate de que tu teléfono también esté conectado a la misma tailnet de Tailscale.',
     remoteWifiUnavailableTitle: 'Sin red Wi-Fi / LAN detectada',
@@ -197,9 +193,9 @@ export const translations = {
     remoteClientTransportLan: 'LAN',
     remoteClientTransportRelay: 'Relay',
     remoteClientUnknownDevice: 'Dispositivo desconocido',
-    remoteRelayTitle: 'Internet (Relay WSS)',
+    remoteRelayTitle: 'Desde Internet',
     remoteRelaySubtitle:
-      'Controla BGPads desde otra red mediante tu servidor Relay WSS sin abrir puertos.',
+      'Controla BGPads desde otra red a través de bgpads.kebu.dev sin abrir puertos.',
     remoteRelayEnableLabel: 'Activar modo Relay',
     remoteRelayStateDisabled: 'Desactivado',
     remoteRelayStateConnecting: 'Conectando...',
@@ -417,9 +413,9 @@ export const translations = {
     remoteDeviceIos: 'iOS',
     remoteDeviceAndroid: 'Android',
     remoteNetworkLabel: 'Network',
-    remoteNetworkWifi: 'Wi-Fi (LAN)',
-    remoteNetworkTailscale: 'Tailscale',
-    remoteNetworkRelay: 'Internet (Relay)',
+    remoteNetworkWifi: 'Same Wi-Fi',
+    remoteNetworkTailscale: 'Tailscale (VPN)',
+    remoteNetworkRelay: 'Over Internet',
     remoteStatusAvailable: 'Available',
     remoteStatusUnavailable: 'Unavailable',
     remoteScanQr: 'Scan the QR code with your phone camera or open the URL directly.',
@@ -433,13 +429,9 @@ export const translations = {
     remoteUseDirectIp: 'Use direct IP',
     remoteUseMdns: 'Use .local',
     remoteHintIosWifi:
-      'iOS resolves .local addresses natively in Safari. If the router blocks mDNS, use the direct IP.',
-    remoteHintIosWifiFallback:
-      'Showing direct IPv4 as fallback. Useful if the router blocks mDNS (.local) traffic.',
+      'iOS resolves .local natively in Safari. If your router blocks mDNS, open {altUrl}.',
     remoteHintAndroidWifi:
-      'Android browsers often do not resolve .local reliably; direct IPv4 is recommended.',
-    remoteHintAndroidWifiFallback:
-      'Showing optional .local address. If Android fails to load it, switch back to direct IP.',
+      'Android uses the direct IP for better reliability. Alternative: {altUrl}.',
     remoteHintTailscale: 'Make sure your phone is also connected to the same Tailscale tailnet.',
     remoteWifiUnavailableTitle: 'No Wi-Fi / LAN connection detected',
     remoteWifiUnavailableBody:
@@ -475,9 +467,9 @@ export const translations = {
     remoteClientTransportLan: 'LAN',
     remoteClientTransportRelay: 'Relay',
     remoteClientUnknownDevice: 'Unknown device',
-    remoteRelayTitle: 'Internet (Relay WSS)',
+    remoteRelayTitle: 'Over Internet',
     remoteRelaySubtitle:
-      'Control BGPads from another network through your WSS Relay server without port forwarding.',
+      'Control BGPads from another network via bgpads.kebu.dev without port forwarding.',
     remoteRelayEnableLabel: 'Enable Relay mode',
     remoteRelayStateDisabled: 'Disabled',
     remoteRelayStateConnecting: 'Connecting...',

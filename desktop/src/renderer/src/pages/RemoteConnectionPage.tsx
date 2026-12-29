@@ -1,4 +1,10 @@
-import type { RemoteClientInfo, RemoteSecurityConfig } from '@bgpads/shared';
+import {
+  formatRelayPairingCode,
+  RELAY_DEFAULT_REMOTE_APP_URL,
+  RELAY_DEFAULT_URL,
+  type RemoteClientInfo,
+  type RemoteSecurityConfig
+} from '@bgpads/shared';
 import { useI18n } from '@renderer/hooks/useI18n';
 import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,52 +17,15 @@ import './RemoteConnectionPage.css';
 
 type DevicePlatform = 'ios' | 'android';
 type NetworkMode = 'wifi' | 'tailscale' | 'relay';
-type CopiedTarget = 'primary' | 'secondary' | 'pin' | 'relayCode' | 'relayQrUrl' | null;
+type CopiedTarget = 'primary' | 'pin' | 'relayCode' | 'relayQrUrl' | null;
 type ParsedDeviceKind = 'mobile' | 'tablet' | 'desktop' | 'unknown';
 
-const LOCALHOST_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
-const isAllowedRelayUrlClient = (raw: string): boolean => {
-  const trimmed = raw.trim();
-  if (!trimmed) return false;
+
+const buildRelayPairingUrl = (pairingCode: string): string | null => {
   try {
-    const parsed = new URL(trimmed);
-    if (parsed.username || parsed.password) return false;
-    if (parsed.protocol === 'wss:') return true;
-    return parsed.protocol === 'ws:' && LOCALHOST_HOSTNAMES.has(parsed.hostname.toLowerCase());
-  } catch {
-    return false;
-  }
-};
-
-const isAllowedRemoteAppUrlClient = (raw: string): boolean => {
-  const trimmed = raw.trim();
-  if (!trimmed) return true;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.username || parsed.password) return false;
-    if (parsed.protocol === 'https:') return true;
-    return parsed.protocol === 'http:' && LOCALHOST_HOSTNAMES.has(parsed.hostname.toLowerCase());
-  } catch {
-    return false;
-  }
-};
-
-const buildRelayPairingUrl = (
-  remoteAppUrl: string,
-  pairingCode: string,
-  relayUrl: string
-): string | null => {
-  const trimmedAppUrl = remoteAppUrl.trim();
-  if (!trimmedAppUrl || !isAllowedRemoteAppUrlClient(trimmedAppUrl)) return null;
-
-  try {
-    const parsed = new URL(trimmedAppUrl);
+    const parsed = new URL(RELAY_DEFAULT_REMOTE_APP_URL);
     parsed.searchParams.set('pair', pairingCode);
-    const trimmedRelayUrl = relayUrl.trim();
-    if (trimmedRelayUrl) {
-      parsed.searchParams.set('relay', trimmedRelayUrl);
-    }
     return parsed.toString();
   } catch {
     return null;
@@ -224,7 +193,6 @@ export const RemoteConnectionPage = () => {
 
   const [device, setDevice] = useState<DevicePlatform>(readStoredDevice);
   const [network, setNetwork] = useState<NetworkMode>(initialStoredNetwork.current ?? 'wifi');
-  const [useFallbackUrl, setUseFallbackUrl] = useState(false);
   const [copiedTarget, setCopiedTarget] = useState<CopiedTarget>(null);
 
   const [security, setSecurity] = useState<RemoteSecurityConfig | null>(null);
@@ -235,8 +203,6 @@ export const RemoteConnectionPage = () => {
   const [disconnectingIds, setDisconnectingIds] = useState<Record<string, boolean>>({});
 
   const [relayStatus, setRelayStatus] = useState<RelayStatusSnapshot | null>(null);
-  const [relayUrlDraft, setRelayUrlDraft] = useState('');
-  const [remoteAppUrlDraft, setRemoteAppUrlDraft] = useState('');
   const [relayTokenDraft, setRelayTokenDraft] = useState('');
   const [isSavingRelay, setIsSavingRelay] = useState(false);
   const [relayFormError, setRelayFormError] = useState<string | null>(null);
@@ -247,7 +213,6 @@ export const RemoteConnectionPage = () => {
 
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedNoticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const relayDraftInitializedRef = useRef(false);
 
   const loadConnectionOptions = useCallback(async (isInitial = false) => {
     if (!isInitial) {
@@ -293,11 +258,6 @@ export const RemoteConnectionPage = () => {
         setSecurity(initialSecurity);
         setClients(initialClients);
         setRelayStatus(initialRelay);
-        if (!relayDraftInitializedRef.current) {
-          relayDraftInitializedRef.current = true;
-          setRelayUrlDraft(initialRelay.relayUrl);
-          setRemoteAppUrlDraft(initialRelay.remoteAppUrl);
-        }
         if (initialRelay.pairingCode) {
           setHadPairingCode(true);
         }
@@ -361,7 +321,6 @@ export const RemoteConnectionPage = () => {
 
   const handleSelectDevice = (nextDevice: DevicePlatform) => {
     setDevice(nextDevice);
-    setUseFallbackUrl(false);
     setCopiedTarget(null);
     try {
       window.localStorage.setItem(STORAGE_DEVICE_KEY, nextDevice);
@@ -372,7 +331,6 @@ export const RemoteConnectionPage = () => {
 
   const handleSelectNetwork = (nextNetwork: NetworkMode) => {
     setNetwork(nextNetwork);
-    setUseFallbackUrl(false);
     setCopiedTarget(null);
     try {
       window.localStorage.setItem(STORAGE_NETWORK_KEY, nextNetwork);
@@ -464,42 +422,17 @@ export const RemoteConnectionPage = () => {
     }, 2000);
   };
 
-  const persistRelayConfig = async (
-    nextEnabled: boolean,
-    nextRelayUrl: string,
-    nextRemoteAppUrl: string,
-    tokenUpdate: string | undefined
-  ) => {
-    const trimmedRelayUrl = nextRelayUrl.trim();
-    const trimmedRemoteAppUrl = nextRemoteAppUrl.trim();
-
-    if (nextEnabled && !trimmedRelayUrl) {
-      setRelayFormError(t('remoteRelayUrlRequired'));
-      return;
-    }
-
-    if (trimmedRelayUrl && !isAllowedRelayUrlClient(trimmedRelayUrl)) {
-      setRelayFormError(t('remoteRelayInvalidUrl'));
-      return;
-    }
-
-    if (trimmedRemoteAppUrl && !isAllowedRemoteAppUrlClient(trimmedRemoteAppUrl)) {
-      setRelayFormError(t('remoteRelayInvalidRemoteAppUrl'));
-      return;
-    }
-
+  const persistRelayConfig = async (nextEnabled: boolean, tokenUpdate: string | undefined) => {
     setIsSavingRelay(true);
     setRelayFormError(null);
     try {
       const updated = await window.api.setRelayConfig({
         enabled: nextEnabled,
-        relayUrl: trimmedRelayUrl,
-        remoteAppUrl: trimmedRemoteAppUrl,
+        relayUrl: RELAY_DEFAULT_URL,
+        remoteAppUrl: RELAY_DEFAULT_REMOTE_APP_URL,
         desktopAuthToken: tokenUpdate
       });
       setRelayStatus(updated);
-      setRelayUrlDraft(updated.relayUrl);
-      setRemoteAppUrlDraft(updated.remoteAppUrl);
       if (tokenUpdate !== undefined) {
         setRelayTokenDraft('');
       }
@@ -517,20 +450,20 @@ export const RemoteConnectionPage = () => {
 
     const nextEnabled = !relayStatus.enabled;
     const tokenUpdate = relayTokenDraft.trim() ? relayTokenDraft.trim() : undefined;
-    await persistRelayConfig(nextEnabled, relayUrlDraft, remoteAppUrlDraft, tokenUpdate);
+    await persistRelayConfig(nextEnabled, tokenUpdate);
   };
 
   const handleSaveRelayForm = async () => {
     if (!relayStatus || isSavingRelay) return;
 
     const tokenUpdate = relayTokenDraft.trim() ? relayTokenDraft.trim() : undefined;
-    await persistRelayConfig(relayStatus.enabled, relayUrlDraft, remoteAppUrlDraft, tokenUpdate);
+    await persistRelayConfig(relayStatus.enabled, tokenUpdate);
   };
 
   const handleClearRelayToken = async () => {
     if (!relayStatus || isSavingRelay) return;
 
-    await persistRelayConfig(relayStatus.enabled, relayUrlDraft, remoteAppUrlDraft, '');
+    await persistRelayConfig(relayStatus.enabled, '');
   };
 
   const handleRequestPairingCode = async () => {
@@ -565,25 +498,16 @@ export const RemoteConnectionPage = () => {
       }
 
       const prefersMdns = device === 'ios';
-      const showingMdns = prefersMdns ? !useFallbackUrl : useFallbackUrl;
-      const primaryUrl = showingMdns ? wifi.mdnsUrl : wifi.ipUrl;
-      const secondaryUrl = showingMdns ? wifi.ipUrl : wifi.mdnsUrl;
-      const toggleLabel = showingMdns ? t('remoteUseDirectIp') : t('remoteUseMdns');
-
-      const hint =
-        device === 'ios'
-          ? useFallbackUrl
-            ? t('remoteHintIosWifiFallback')
-            : t('remoteHintIosWifi')
-          : useFallbackUrl
-            ? t('remoteHintAndroidWifiFallback')
-            : t('remoteHintAndroidWifi');
+      const primaryUrl = prefersMdns ? wifi.mdnsUrl : wifi.ipUrl;
+      const altUrl = prefersMdns ? wifi.ipUrl : wifi.mdnsUrl;
+      const hint = (prefersMdns ? t('remoteHintIosWifi') : t('remoteHintAndroidWifi')).replace(
+        '{altUrl}',
+        altUrl
+      );
 
       return {
         available: true as const,
         primaryUrl,
-        secondaryUrl,
-        toggleLabel,
         hint,
         interfaceBadge: `${wifi.interfaceName} · ${wifi.ip}:${options.port}`
       };
@@ -601,12 +525,10 @@ export const RemoteConnectionPage = () => {
     return {
       available: true as const,
       primaryUrl: tailscale.ipUrl,
-      secondaryUrl: null,
-      toggleLabel: null,
       hint: t('remoteHintTailscale'),
       interfaceBadge: `${tailscale.interfaceName} · ${tailscale.ip}:${options.port}`
     };
-  }, [device, network, options, t, useFallbackUrl]);
+  }, [device, network, options, t]);
 
   const wifiAvailable = Boolean(options?.wifi);
   const tailscaleAvailable = Boolean(options?.tailscale);
@@ -641,11 +563,7 @@ export const RemoteConnectionPage = () => {
   const hasActivePairingCode = Boolean(relayStatus?.pairingCode && pairingRemainingSeconds > 0);
   const pairingQrUrl =
     hasActivePairingCode && relayStatus?.pairingCode
-      ? buildRelayPairingUrl(
-          relayStatus.remoteAppUrl,
-          relayStatus.pairingCode,
-          relayStatus.relayUrl
-        )
+      ? buildRelayPairingUrl(relayStatus.pairingCode)
       : null;
 
   return (
@@ -795,37 +713,6 @@ export const RemoteConnectionPage = () => {
               <button
                 type="button"
                 className={`remote-page__segment${
-                  network === 'tailscale' ? ' remote-page__segment--active' : ''
-                }`}
-                aria-pressed={network === 'tailscale'}
-                onClick={() => handleSelectNetwork('tailscale')}
-              >
-                <span className="remote-page__segment-row">
-                  <span>{t('remoteNetworkTailscale')}</span>
-                </span>
-                <span
-                  className={`remote-page__segment-status ${
-                    tailscaleAvailable
-                      ? 'remote-page__segment-status--available'
-                      : 'remote-page__segment-status--unavailable'
-                  }`}
-                >
-                  <span
-                    className={`remote-page__status-dot ${
-                      tailscaleAvailable
-                        ? 'remote-page__status-dot--available'
-                        : 'remote-page__status-dot--unavailable'
-                    }`}
-                  />
-                  <span>
-                    {tailscaleAvailable ? t('remoteStatusAvailable') : t('remoteStatusUnavailable')}
-                  </span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`remote-page__segment${
                   network === 'relay' ? ' remote-page__segment--active' : ''
                 }`}
                 aria-pressed={network === 'relay'}
@@ -855,6 +742,37 @@ export const RemoteConnectionPage = () => {
                     }`}
                   />
                   <span>{relayStatusLabel}</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className={`remote-page__segment${
+                  network === 'tailscale' ? ' remote-page__segment--active' : ''
+                }`}
+                aria-pressed={network === 'tailscale'}
+                onClick={() => handleSelectNetwork('tailscale')}
+              >
+                <span className="remote-page__segment-row">
+                  <span>{t('remoteNetworkTailscale')}</span>
+                </span>
+                <span
+                  className={`remote-page__segment-status ${
+                    tailscaleAvailable
+                      ? 'remote-page__segment-status--available'
+                      : 'remote-page__segment-status--unavailable'
+                  }`}
+                >
+                  <span
+                    className={`remote-page__status-dot ${
+                      tailscaleAvailable
+                        ? 'remote-page__status-dot--available'
+                        : 'remote-page__status-dot--unavailable'
+                    }`}
+                  />
+                  <span>
+                    {tailscaleAvailable ? t('remoteStatusAvailable') : t('remoteStatusUnavailable')}
+                  </span>
                 </span>
               </button>
             </div>
@@ -909,48 +827,6 @@ export const RemoteConnectionPage = () => {
 
             <div className="remote-page__relay-body">
               <div className="remote-page__relay-form">
-                <div className="remote-page__relay-fields">
-                  <div className="remote-page__field">
-                    <label className="remote-page__label" htmlFor="relay-url-input">
-                      {t('remoteRelayUrlLabel')}
-                    </label>
-                    <input
-                      id="relay-url-input"
-                      type="url"
-                      className="remote-page__input"
-                      value={relayUrlDraft}
-                      onChange={(event) => {
-                        setRelayUrlDraft(event.target.value);
-                        setRelayFormError(null);
-                      }}
-                      placeholder={t('remoteRelayUrlPlaceholder')}
-                      disabled={isSavingRelay}
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                  </div>
-
-                  <div className="remote-page__field">
-                    <label className="remote-page__label" htmlFor="relay-remote-app-url-input">
-                      {t('remoteRelayRemoteAppUrlLabel')}
-                    </label>
-                    <input
-                      id="relay-remote-app-url-input"
-                      type="url"
-                      className="remote-page__input"
-                      value={remoteAppUrlDraft}
-                      onChange={(event) => {
-                        setRemoteAppUrlDraft(event.target.value);
-                        setRelayFormError(null);
-                      }}
-                      placeholder={t('remoteRelayRemoteAppUrlPlaceholder')}
-                      disabled={isSavingRelay}
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                  </div>
-                </div>
-
                 <div className="remote-page__field">
                   <div className="remote-page__field-label-row">
                     <label className="remote-page__label" htmlFor="relay-token-input">
@@ -1088,7 +964,7 @@ export const RemoteConnectionPage = () => {
                       <div className="remote-page__pin-row">
                         <div className="remote-page__pin-well">
                           <span className="remote-page__pairing-code">
-                            {relayStatus.pairingCode}
+                            {formatRelayPairingCode(relayStatus.pairingCode)}
                           </span>
                         </div>
 
@@ -1226,44 +1102,9 @@ export const RemoteConnectionPage = () => {
                       </>
                     )}
                   </button>
-
-                  {resolvedView.toggleLabel && (
-                    <button
-                      type="button"
-                      className="remote-page__btn remote-page__btn--ghost"
-                      onClick={() => {
-                        setUseFallbackUrl((prev) => !prev);
-                        setCopiedTarget(null);
-                      }}
-                    >
-                      {resolvedView.toggleLabel}
-                    </button>
-                  )}
                 </div>
 
                 <p className="remote-page__hint">{resolvedView.hint}</p>
-
-                {resolvedView.secondaryUrl && (
-                  <div className="remote-page__secondary-panel">
-                    <div className="remote-page__secondary-header">
-                      <span className="remote-page__label">{t('remoteSecondaryUrl')}</span>
-                    </div>
-                    <div className="remote-page__secondary-row">
-                      <span className="remote-page__secondary-url">
-                        {resolvedView.secondaryUrl}
-                      </span>
-                      <div className="remote-page__secondary-actions">
-                        <button
-                          type="button"
-                          className="remote-page__btn remote-page__btn--ghost remote-page__btn--compact"
-                          onClick={() => handleCopy(resolvedView.secondaryUrl!, 'secondary')}
-                        >
-                          {copiedTarget === 'secondary' ? t('remoteCopied') : t('remoteCopy')}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           ) : (

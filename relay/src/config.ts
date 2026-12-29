@@ -21,6 +21,7 @@ export interface RelayConfig {
   heartbeatTimeoutMs: number;
   pairingCodeTtlMs: number;
   pairingMaxAttempts: number;
+  pairingGlobalMaxAttempts: number;
   maxMessagesPerSec: number;
   maxMessageBurst: number;
   maxPairAttemptsPerMin: number;
@@ -93,6 +94,11 @@ export const loadRelayConfig = (env: NodeJS.ProcessEnv = process.env): RelayConf
     5,
     'RELAY_PAIRING_MAX_ATTEMPTS'
   );
+  const pairingGlobalMaxAttempts = parsePositiveInt(
+    env.RELAY_PAIRING_GLOBAL_MAX_ATTEMPTS,
+    25,
+    'RELAY_PAIRING_GLOBAL_MAX_ATTEMPTS'
+  );
   const maxMessagesPerSec = parsePositiveInt(
     env.RELAY_MAX_MESSAGES_PER_SEC,
     30,
@@ -130,6 +136,7 @@ export const loadRelayConfig = (env: NodeJS.ProcessEnv = process.env): RelayConf
     heartbeatTimeoutMs,
     pairingCodeTtlMs,
     pairingMaxAttempts,
+    pairingGlobalMaxAttempts,
     maxMessagesPerSec,
     maxMessageBurst,
     maxPairAttemptsPerMin,

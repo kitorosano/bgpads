@@ -23,10 +23,12 @@ export class PairingManager {
   private readonly entries = new Map<string, PairingEntry>();
   private readonly desktopToCode = new Map<string, string>();
   private readonly failedAttemptsByIp = new Map<string, FailedAttemptWindow>();
+  private globalFailedAttempts: FailedAttemptWindow | null = null;
 
   constructor(
     private readonly ttlMs: number,
-    private readonly maxAttempts: number
+    private readonly maxAttempts: number,
+    private readonly maxGlobalAttempts = 25
   ) {}
 
   /**
@@ -59,7 +61,7 @@ export class PairingManager {
    * Protects against expiry, reuse, and brute-force guessing via per-IP attempt lockouts.
    */
   claimCode(code: string, ip: string, now = Date.now()): ClaimCodeResult {
-    if (this.isIpLocked(ip, now)) {
+    if (this.isGlobalLocked(now) || this.isIpLocked(ip, now)) {
       return { ok: false, reason: 'TOO_MANY_ATTEMPTS' };
     }
 
@@ -106,6 +108,9 @@ export class PairingManager {
         this.failedAttemptsByIp.delete(ip);
       }
     }
+    if (this.globalFailedAttempts && now >= this.globalFailedAttempts.resetAt) {
+      this.globalFailedAttempts = null;
+    }
     return removed;
   }
 
@@ -130,12 +135,27 @@ export class PairingManager {
     return window.count >= this.maxAttempts;
   }
 
+  private isGlobalLocked(now: number): boolean {
+    if (!this.globalFailedAttempts) return false;
+    if (now >= this.globalFailedAttempts.resetAt) {
+      this.globalFailedAttempts = null;
+      return false;
+    }
+    return this.globalFailedAttempts.count >= this.maxGlobalAttempts;
+  }
+
   private recordFailure(ip: string, now: number): void {
     const existing = this.failedAttemptsByIp.get(ip);
     if (!existing || now >= existing.resetAt) {
       this.failedAttemptsByIp.set(ip, { count: 1, resetAt: now + this.ttlMs });
-      return;
+    } else {
+      existing.count += 1;
     }
-    existing.count += 1;
+
+    if (!this.globalFailedAttempts || now >= this.globalFailedAttempts.resetAt) {
+      this.globalFailedAttempts = { count: 1, resetAt: now + this.ttlMs };
+    } else {
+      this.globalFailedAttempts.count += 1;
+    }
   }
 }

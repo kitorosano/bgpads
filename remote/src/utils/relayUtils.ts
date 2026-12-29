@@ -1,8 +1,11 @@
 import {
   isValidRelayPairingCode,
-  RELAY_PAIRING_CODE_ALPHABET,
+  RELAY_DEFAULT_REMOTE_APP_URL,
+  RELAY_DEFAULT_URL,
   RELAY_PAIRING_CODE_LENGTH
 } from '@bgpads/shared';
+
+export { RELAY_DEFAULT_REMOTE_APP_URL, RELAY_DEFAULT_URL };
 
 export type TransportMode = 'local' | 'relay';
 
@@ -19,14 +22,14 @@ export interface InitialRelayParams {
 }
 
 const IPV4_HOSTNAME_RE = /^(?:\d{1,3}\.){3}\d{1,3}$/;
-const ALLOWED_PAIRING_CHARS = new Set(RELAY_PAIRING_CODE_ALPHABET.split(''));
 
 let cachedInitialParams: InitialRelayParams | null = null;
 let urlParamsCleared = false;
 
 export const getDefaultRelayUrl = (): string => {
   const configured = import.meta.env.VITE_RELAY_URL;
-  return typeof configured === 'string' ? configured.trim() : '';
+  const trimmed = typeof configured === 'string' ? configured.trim() : '';
+  return trimmed || RELAY_DEFAULT_URL;
 };
 
 export const isLanPageHost = (hostname: string): boolean => {
@@ -50,18 +53,7 @@ export const isHttpsNonLocalContext = (): boolean => {
 };
 
 export const normalizePairingCode = (raw: string): string => {
-  const upper = raw.toUpperCase();
-  let filtered = '';
-
-  for (let i = 0; i < upper.length; i += 1) {
-    const ch = upper[i];
-    if (ALLOWED_PAIRING_CHARS.has(ch)) {
-      filtered += ch;
-      if (filtered.length >= RELAY_PAIRING_CODE_LENGTH) break;
-    }
-  }
-
-  return filtered;
+  return raw.replace(/\D/g, '').slice(0, RELAY_PAIRING_CODE_LENGTH);
 };
 
 export const normalizeRelayUrl = (raw: string): NormalizeRelayUrlResult => {

@@ -15,6 +15,23 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [4.1.0] - 2026-12-29
+
+Pulido de UX en conexión remota (Desktop y Remote), defaults oficiales en `kebu.dev` y código de emparejamiento numérico de 6 dígitos con protección global contra fuerza bruta (`8.9`).
+
+### Agregado
+- **shared**: constantes `RELAY_DEFAULT_URL` (`wss://relay.kebu.dev`), `RELAY_DEFAULT_REMOTE_APP_URL` (`https://bgpads.kebu.dev`) y helper `formatRelayPairingCode`.
+- **relay**: tope global anti fuerza bruta distribuida (`RELAY_PAIRING_GLOBAL_MAX_ATTEMPTS=25`) en `PairingManager` y test de integración con múltiples IPs.
+- **remote**: enlace discreto para cambiar entre modo local (`http://`) e Internet (`https://bgpads.kebu.dev`) con aviso breve sobre comportamiento en PWA instalada.
+
+### Cambiado
+- **shared / relay**: código de emparejamiento acortado de 8 caracteres alfanuméricos a **6 dígitos numéricos** (mostrado como `482 913`, teclado numérico).
+- **desktop**: orden de redes en Conexión Remota actualizado a **Misma red (Wi-Fi) → Desde Internet → Tailscale (VPN)**; modo Wi-Fi simplificado (solo `iOS` / `Android` con nota informativa alternativa, sin botón duplicado ni bloque de fallback URL); modo Internet simplificado con defaults fijos de `kebu.dev` sin inputs redundantes de URLs; QR limpio `?pair=<CODE>`.
+- **remote**: pantalla de inicio simplificada sin selector dual ni banner amarillo de *mixed content*, sin input de URL del Relay, sin scrollbar interno dentro de la card y con inferencia automática IP / `.local`.
+- **docs**: agregada sub-fase `8.9` y nueva **Etapa 9** (Servidor Relay propio y opciones avanzadas) en `ROADMAP.md`.
+
+---
+
 ## [4.0.0] - 2026-12-29
 
 Implementación de la **Etapa 8 — Control Remoto vía Internet (WSS Relay)** (`feat/wss-relay`). Salto **major** por la incorporación del nuevo paquete `@bgpads/relay`, el contrato de transporte WSS, la abstracción `RemoteTransport` en `@bgpads/remote` y el coordinador unificado LAN/Relay en `@bgpads/desktop`.
