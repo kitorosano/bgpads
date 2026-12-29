@@ -8,12 +8,15 @@ import type { TonalPadKey } from './tonalPad.js';
 export const REMOTE_CONTROL_PORT = 17891;
 export const REMOTE_DISCONNECT_BY_HOST_CODE = 4001;
 
+export type RemoteTransportType = 'local' | 'relay';
+
 export interface RemoteClientInfo {
   id: string;
   address: string;
   userAgent: string;
   connectedAt: number;
   authenticated: boolean;
+  transport?: RemoteTransportType;
 }
 
 export interface RemoteSecurityConfig {

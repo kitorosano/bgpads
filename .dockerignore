@@ -1,0 +1,17 @@
+.git
+.github
+.vscode
+.agents
+graphify-out
+node_modules
+**/node_modules
+**/dist
+**/out
+desktop/src
+desktop/resources
+desktop/build
+remote/src
+remote/public
+.env
+**/.env
+*.log

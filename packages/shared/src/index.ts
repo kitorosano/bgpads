@@ -1,6 +1,7 @@
 export * from './audio.js';
 export * from './configMigration.js';
 export * from './metronome.js';
+export * from './relay.js';
 export * from './remote.js';
 export * from './remoteProtocol.js';
 export * from './remoteValidation.js';

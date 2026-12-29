@@ -1,17 +1,34 @@
 # Changelog
 
-Todos los cambios notables de **BGPads** (`@bgpads/desktop`, `@bgpads/remote`, `@bgpads/shared`) se documentan en este archivo.
+Todos los cambios notables de **BGPads** (`@bgpads/desktop`, `@bgpads/remote`, `@bgpads/shared`, `@bgpads/relay`) se documentan en este archivo.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado sigue [Semantic Versioning](https://semver.org/lang/es/) (`x.y.z`):
 - **`x` (major)**: cambios incompatibles (protocolo, esquema, arquitectura o rediseño mayor).
 - **`y` (minor)**: nuevas funcionalidades compatibles hacia atrás.
 - **`z` (patch/fix)**: correcciones de bugs, ajustes visuales/build y mejoras menores.
 
-> **Convención de monorepo:** los tres paquetes comparten versión unificada porque `@bgpads/shared` y `@bgpads/remote` son privados y se empaquetan dentro de `@bgpads/desktop` en un único release (`.github/workflows/release.yml`, disparado por tags `v*`). Cada entrada lleva un prefijo de alcance (`desktop`, `remote`, `shared`, `build`, `docs`).
+> **Convención de monorepo:** los paquetes comparten versión unificada (`@bgpads/shared`, `@bgpads/remote` y `@bgpads/desktop` se empaquetan en un único release en `.github/workflows/release.yml`, disparado por tags `v*`; `@bgpads/relay` se despliega en contenedor Docker independiente). Cada entrada lleva un prefijo de alcance (`desktop`, `remote`, `shared`, `relay`, `build`, `docs`).
 
 ---
 
 ## [Unreleased]
+
+---
+
+## [4.0.0] - 2026-12-29
+
+Implementación de la **Etapa 8 — Control Remoto vía Internet (WSS Relay)** (`feat/wss-relay`). Salto **major** por la incorporación del nuevo paquete `@bgpads/relay`, el contrato de transporte WSS, la abstracción `RemoteTransport` en `@bgpads/remote` y el coordinador unificado LAN/Relay en `@bgpads/desktop`.
+
+### Agregado
+- **shared**: nuevo contrato `relay.ts` (constantes, tipos discriminados `relay.*`, validadores estrictos con rechazo de spoofing, límite UTF-8 de payload `65_536` bytes, parse/serialize helpers), tipo `RemoteTransportType` en `remote.ts` y 144 tests unitarios (`215e9a2`).
+- **relay**: nuevo workspace `@bgpads/relay` (Node.js + TypeScript + `ws`) con endpoint `/health`, pairing CSPRNG de un solo uso (`120 s`), sesiones aisladas en memoria, validación timing-safe de token Desktop, rate limiting, heartbeat, logs con redacción de secretos, 14 tests de integración WebSocket reales, `Dockerfile` multi-stage no-root, `docker-compose.yml` para Traefik 2.11 y script idempotente `deploy.sh` desplegado en `https://relay.kebu.dev` (`28b071d`).
+- **desktop**: cliente WSS saliente `relayClient.ts` (reconexión exponencial con jitter, heartbeat, throttling WAN de progreso a `250 ms`), coordinador unificado `remoteTransportCoordinator.ts` sobre LAN y Relay, scoping de `requestId` en `remoteCommandBridge.ts`, protección IPC de `relayConfig`/`desktopAuthToken` y modo **Internet (Relay)** con QR (`?pair=&relay=`), código manual, cuenta regresiva y revocación de sesiones en `RemoteConnectionPage` (`56e01ad`).
+- **remote**: abstracción `RemoteTransport`, extracción de `LocalTransport` y nuevo `RelayTransport` (token de sesión estrictamente en memoria, lectura `?pair=`/`?relay=` con limpieza vía `history.replaceState`, validación WSS sin credenciales embebidas), selector de modo Local vs Relay con aviso de contenido mixto bajo HTTPS y banner de estado offline del Desktop (`fd35051`).
+
+### Cambiado
+- **docs**: `ROADMAP.md` reorganizado en etapas numeradas (`Etapa 0–8`) con plantilla extensible e integración/seguimiento completo de Etapa 8 (`8.0–8.7` completadas; E2E `8.8` pendiente) (`1fb0728`, `f33c43c`).
+- **build**: agregado `.dockerignore` en raíz, regla `*.sh text eol=lf` en `.gitattributes` y `relay/` en `pnpm-workspace.yaml` (`28b071d`).
+- **build**: versión unificada de los paquetes del monorepo actualizada a `4.0.0` y rama por defecto de `relay/deploy.sh` cambiada a `main`.
 
 ---
 

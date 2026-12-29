@@ -37,3 +37,38 @@ export interface RemoteConnectionOptions {
   wifi: WifiConnectionOption | null;
   tailscale: TailscaleConnectionOption | null;
 }
+
+export interface PersistedRelayConfig {
+  enabled: boolean;
+  relayUrl: string;
+  remoteAppUrl: string;
+  desktopAuthToken: string;
+}
+
+export interface RelayConfigUpdate {
+  enabled: boolean;
+  relayUrl: string;
+  remoteAppUrl: string;
+  desktopAuthToken?: string;
+}
+
+export type RelayConnectionState =
+  | 'disabled'
+  | 'connecting'
+  | 'authenticating'
+  | 'connected'
+  | 'reconnecting'
+  | 'error';
+
+export interface RelayStatusSnapshot {
+  enabled: boolean;
+  relayUrl: string;
+  remoteAppUrl: string;
+  hasDesktopAuthToken: boolean;
+  connectionState: RelayConnectionState;
+  desktopId: string | null;
+  pairingCode: string | null;
+  pairingExpiresAt: number | null;
+  pairingPending: boolean;
+  lastError: string | null;
+}

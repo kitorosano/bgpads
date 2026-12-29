@@ -11,6 +11,16 @@ export interface PersistedConfig extends Record<string, unknown> {
   windowState?: Partial<WindowState>;
 }
 
+export function stripRelayConfig<T>(config: T): T {
+  if (!isPlainObject(config) || !('relayConfig' in config)) {
+    return config;
+  }
+
+  const sanitized: PersistedConfig = { ...config };
+  delete sanitized.relayConfig;
+  return sanitized as T;
+}
+
 function getConfigPath(): string {
   return path.join(app.getPath('userData'), CONFIG_FILE_NAME);
 }
@@ -160,10 +170,20 @@ export function setupPersistence(): void {
   migrateLegacyConfig();
 
   ipcMain.handle('load-config', async () => {
-    return readConfig();
+    return stripRelayConfig(readConfig());
   });
 
   ipcMain.handle('save-config', async (_, config: unknown) => {
+    if (isPlainObject(config)) {
+      const existing = readConfig();
+      const nextConfig: PersistedConfig = { ...config };
+      delete nextConfig.relayConfig;
+      if (existing && 'relayConfig' in existing) {
+        nextConfig.relayConfig = existing.relayConfig;
+      }
+      return writeConfig(nextConfig);
+    }
+
     return writeConfig(config);
   });
 

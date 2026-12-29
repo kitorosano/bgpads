@@ -1,4 +1,6 @@
 export const LAST_HOST_STORAGE_KEY = 'bgpads.remote.lastHost';
+export const LAST_RELAY_URL_STORAGE_KEY = 'bgpads.remote.lastRelayUrl';
+export const TRANSPORT_MODE_STORAGE_KEY = 'bgpads.remote.transportMode';
 export const ONBOARDING_DISMISSED_STORAGE_KEY = 'bgpads.remote.onboardingDismissed';
 export const PLATFORM_STORAGE_KEY = 'bgpads.remote.platform';
 export const HOST_MODE_STORAGE_KEY = 'bgpads.remote.hostMode';
