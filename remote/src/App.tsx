@@ -258,8 +258,8 @@ function App() {
           onSelectTrack={setSelectedTrackId}
         />
 
-        {!isEditMode && (
-          <div className="app__metronome-rail">
+        <div className="app__action-rail">
+          {!isEditMode ? (
             <MetronomeFab
               isPlaying={remoteState.metronomePlaying}
               currentBeat={remoteState.currentBeat}
@@ -270,8 +270,18 @@ function App() {
               sendCommand={sendCommand}
               onCommandError={showCommandError}
             />
-          </div>
-        )}
+          ) : (
+            <button
+              type="button"
+              className="app__add-tonal"
+              disabled={controlsDisabled}
+              onClick={() => setIsTonalPickerOpen(true)}
+            >
+              <span aria-hidden="true">+</span>
+              {t('addTonalPad')}
+            </button>
+          )}
+        </div>
       </div>
 
       {!isEditMode && isMetronomeSheetOpen && (
@@ -291,18 +301,6 @@ function App() {
           sendCommand={sendCommand}
           onClose={() => setIsMetronomeSheetOpen(false)}
         />
-      )}
-
-      {isEditMode && (
-        <button
-          type="button"
-          className="app__add-tonal"
-          disabled={controlsDisabled}
-          onClick={() => setIsTonalPickerOpen(true)}
-        >
-          <span aria-hidden="true">+</span>
-          {t('addTonalPad')}
-        </button>
       )}
 
       {isEditMode && selectedTrack && (

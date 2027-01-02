@@ -329,9 +329,12 @@
 }
 
 @media (orientation: landscape) {
+  .pad-grid {
+    padding-right: 0.5rem;
+  }
+
   .pad-grid--with-fab {
     padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
-    padding-right: 0.5rem;
   }
 
   .pad-grid:not(.pad-grid--dense) {
