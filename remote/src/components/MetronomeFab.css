@@ -173,8 +173,8 @@
     bottom: auto;
     transform: none;
 
-    width: clamp(4.5rem, 20dvh, 5.5rem);
-    height: clamp(4.5rem, 20dvh, 5.5rem);
+    width: var(--landscape-rail-size, clamp(4.5rem, 20dvh, 5.5rem));
+    height: var(--landscape-rail-size, clamp(4.5rem, 20dvh, 5.5rem));
   }
 
   .metronome-fab:active:not(:disabled) {

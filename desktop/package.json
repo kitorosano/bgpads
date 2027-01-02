@@ -1,6 +1,6 @@
 {
   "name": "@bgpads/desktop",
-  "version": "4.2.2",
+  "version": "4.2.3",
   "description": "An Electron application with React and TypeScript",
   "main": "./out/main/index.js",
   "author": "example.com",

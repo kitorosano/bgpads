@@ -15,6 +15,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [4.2.3] - 2027-01-02
+
+### Corregido
+- **remote**: en orientación horizontal (`landscape`), fijado el ancho idéntico de `.app__action-rail` entre modo normal y modo edición (`--landscape-rail-size`) para eliminar el salto de `PadGrid` en iOS, y extendido el botón **Agregar pad tonal** al 100% del alto de la columna derecha.
+
+---
+
 ## [4.2.2] - 2027-01-02
 
 ### Cambiado
