@@ -241,34 +241,38 @@ function App() {
         </div>
       )}
 
-      <PadGrid
-        isEditMode={isEditMode}
-        disabled={controlsDisabled}
-        tracks={remoteState.tracks}
-        loadingTrackIds={remoteState.loadingTrackIds ?? []}
-        playingTrackId={remoteState.playingTrackId}
-        fadingOutTrackId={remoteState.fadingOutTrackId}
-        fadeOutDuration={remoteState.fadeOutDuration}
-        fadeOutStartedAt={remoteState.fadeOutStartedAt}
-        currentTime={remoteState.currentTime}
-        duration={remoteState.duration}
-        sendCommand={sendCommand}
-        onCommandError={showCommandError}
-        onSelectTrack={setSelectedTrackId}
-      />
-
-      {!isEditMode && (
-        <MetronomeFab
-          isPlaying={remoteState.metronomePlaying}
-          currentBeat={remoteState.currentBeat}
-          beatAccents={remoteState.beatAccents}
-          beatAccentLevels={remoteState.beatAccentLevels}
-          activeColor={metronomeColor}
+      <div className="app__playback-body">
+        <PadGrid
+          isEditMode={isEditMode}
           disabled={controlsDisabled}
+          tracks={remoteState.tracks}
+          loadingTrackIds={remoteState.loadingTrackIds ?? []}
+          playingTrackId={remoteState.playingTrackId}
+          fadingOutTrackId={remoteState.fadingOutTrackId}
+          fadeOutDuration={remoteState.fadeOutDuration}
+          fadeOutStartedAt={remoteState.fadeOutStartedAt}
+          currentTime={remoteState.currentTime}
+          duration={remoteState.duration}
           sendCommand={sendCommand}
           onCommandError={showCommandError}
+          onSelectTrack={setSelectedTrackId}
         />
-      )}
+
+        {!isEditMode && (
+          <div className="app__metronome-rail">
+            <MetronomeFab
+              isPlaying={remoteState.metronomePlaying}
+              currentBeat={remoteState.currentBeat}
+              beatAccents={remoteState.beatAccents}
+              beatAccentLevels={remoteState.beatAccentLevels}
+              activeColor={metronomeColor}
+              disabled={controlsDisabled}
+              sendCommand={sendCommand}
+              onCommandError={showCommandError}
+            />
+          </div>
+        )}
+      </div>
 
       {!isEditMode && isMetronomeSheetOpen && (
         <MetronomeControlSheet

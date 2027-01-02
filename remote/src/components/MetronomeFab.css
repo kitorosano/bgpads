@@ -166,14 +166,24 @@
 
 @media (orientation: landscape) {
   .metronome-fab {
-    width: 3.25rem;
-    height: 3.25rem;
-    bottom: max(0.55rem, env(safe-area-inset-bottom));
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    transform: none;
+
+    width: clamp(4.5rem, 20dvh, 5.5rem);
+    height: clamp(4.5rem, 20dvh, 5.5rem);
+  }
+
+  .metronome-fab:active:not(:disabled) {
+    transform: scale(0.94);
   }
 
   .metronome-fab__icon {
-    width: 1.45rem;
-    height: 1.45rem;
+    width: clamp(2rem, 9dvh, 2.5rem);
+    height: clamp(2rem, 9dvh, 2.5rem);
   }
 }
 

@@ -15,6 +15,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [4.2.1] - 2027-01-02
+
+### Cambiado
+- **remote**: en orientación horizontal (`landscape`), el botón de metrónomo (`MetronomeFab`) se reubica en un rail lateral derecho más amplio (`clamp(4.5rem, 20dvh, 5.5rem)`) y libera la altura vertical completa para `PadGrid` sin afectar vertical (`portrait`) ni modo edición.
+
+---
+
 ## [4.2.0] - 2026-12-29
 
 Implementación de **Etapa 10 — Guía e información de Control Remoto** (`Ayuda` / `Help`).
