@@ -2,6 +2,7 @@
   position: relative;
   z-index: 1;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   padding: 0.65rem max(0.65rem, env(safe-area-inset-right))
     max(0.65rem, env(safe-area-inset-bottom)) max(0.65rem, env(safe-area-inset-left));
@@ -329,7 +330,8 @@
 
 @media (orientation: landscape) {
   .pad-grid--with-fab {
-    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+    padding-right: 0.5rem;
   }
 
   .pad-grid:not(.pad-grid--dense) {
