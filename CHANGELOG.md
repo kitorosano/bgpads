@@ -15,6 +15,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [4.2.2] - 2027-01-02
+
+### Cambiado
+- **remote**: en orientación horizontal (`landscape`), el botón **Agregar pad tonal** en modo edición también se ubica en el rail lateral derecho (`.app__action-rail`), maximizando la altura vertical de `PadGrid` sin afectar `portrait`.
+
+---
+
 ## [4.2.1] - 2027-01-02
 
 ### Cambiado

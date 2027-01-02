@@ -28,7 +28,7 @@
   flex-direction: column;
 }
 
-.app__metronome-rail {
+.app__action-rail {
   display: contents;
 }
 
@@ -38,13 +38,30 @@
     align-items: stretch;
   }
 
-  .app__metronome-rail {
+  .app__action-rail {
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 0.65rem max(0.9rem, env(safe-area-inset-right))
       max(0.65rem, env(safe-area-inset-bottom)) 0.35rem;
+  }
+
+  .app__add-tonal {
+    width: clamp(4.75rem, 20dvh, 5.75rem);
+    min-height: clamp(4.75rem, 26dvh, 6.25rem);
+    margin: 0;
+    padding: 0.55rem 0.45rem;
+    flex-direction: column;
+    gap: 0.25rem;
+    border-radius: var(--radius-lg);
+    font-size: 0.72rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .app__add-tonal span {
+    font-size: 1.75rem;
   }
 }
 
